@@ -76,7 +76,7 @@ val is_ours :
 val deps :
    hosted:(string * (string * layout * string)) list
   -> relroot:string
-  -> version:string
+  -> version:(string -> string)
   -> side:string
   -> self:string
   -> string
@@ -87,13 +87,15 @@ val deps :
     [(dir, layout, wrapper)]; a [Subdir] entry also matches any package
     extending its key with a [-]/[_] separator (whole-family match). [relroot]
     is the path from the page to the shared root holding every project;
-    [version] is the target's version directory (["latest"], or ["dev"] so that a
-    development manual documents against development APIs); [side] is
-    ["server"]/["client"]/[""] (a sided target with no side falls back to its
-    server library); [self] is the package being documented (its own leftover
-    refs are kept as text). The OCaml port of [resolve-deps.py]. As in
-    {!html}, a [<!--wodoc-ref:KIND-->] sentinel gives the kind of the reference
-    it precedes, hence its anchor ([#type-t] rather than [#val-t]). *)
+    [version dir] is the version directory to link to in the project deployed
+    in [dir] (["latest"], ["dev"] so that a development manual documents
+    against development APIs, or the release an older manual describes);
+    [side] is ["server"]/["client"]/[""] (a sided target with no side falls
+    back to its server library); [self] is the package being documented (its
+    own leftover refs are kept as text). The OCaml port of [resolve-deps.py].
+    As in {!html}, a [<!--wodoc-ref:KIND-->] sentinel gives the kind of the
+    reference it precedes, hence its anchor ([#type-t] rather than
+    [#val-t]). *)
 
 val requalify :
    wrapped:(string * string) list
@@ -118,7 +120,7 @@ val ocaml_org_versions : string -> (string * string) list
 val markdown :
    hosted:(string * (string * layout * string)) list
   -> versions:(string * string) list
-  -> version:string
+  -> version:(string -> string)
   -> own:string list
   -> deployed:(string -> string)
   -> base:string
@@ -138,7 +140,8 @@ val markdown :
     re-aimed at where [deployed] (a path in odoc's tree to its deployed path)
     puts the target, when it does not reach it already. A link into another
     package goes, as {!deps} does in the HTML, to the deployed page of a
-    [hosted] project, in its [version] directory (here its Markdown twin),
+    [hosted] project, in the directory [version d], [d] being the directory
+    the project deploys in (here its Markdown twin),
     else to the package's documentation on ocaml.org, at the version given by
     [versions] (["latest"] when absent). Links in fenced code blocks, absolute
     links and anchors are left alone. *)

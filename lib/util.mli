@@ -18,3 +18,8 @@ val files : string -> string list
     are followed, each directory once; an entry that cannot be read (a dangling
     link) is skipped with a warning on [stderr]. [files dir] is empty when
     [dir] is not a directory. *)
+
+val is_version_segment : string -> bool
+(** [is_version_segment v] is [true] if [v] can name a version directory in a
+    URL or a path: a non-empty string of ASCII letters, digits, [.], [_] and [-]
+    that does not start with [.] (so neither [.] nor [..]). *)

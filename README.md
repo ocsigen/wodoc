@@ -187,7 +187,8 @@ every page). The lower-level commands it chains are also available individually.
 
 ```
 wodoc build --config <doc/wodoc> --out <dir> [--menu <menu.html|URL>] [--label <v>]
-            [--src <odoc _html>] [--latest] [--local]
+            [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>]
+            [--nav <f>] [--strict-refs] [--dep-version <dir>=<version>]..
     turn-key: assemble a whole odoc tree into the themed site from a per-project
     config (project, packages, nav, …). Replaces a hand-written build script,
     menu.wiki and template/nav HTML. Ships a built-in default theme and top bar
