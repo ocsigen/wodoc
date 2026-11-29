@@ -63,7 +63,7 @@ let generate_markdown ~odocls ~out =
 
 let usage () =
   prerr_endline
-    "wodoc - an odoc driver for complete styled websites\n\nUsage:\n\  wodoc preprocess <file.mld>\n\      rewrite {%wodoc:..%} -> {%html:<!--wodoc:..-->%}\n\  wodoc render [--markdown] <odoc.html|odoc.md>\n\      turn wodoc markers in odoc HTML into real HTML (--markdown: drop them\n\      from odoc's Markdown output, keeping images and block-link targets)\n\  wodoc assemble --template <tmpl.html> [--current <id>] [--menu <f>]\n\                 [--subproject <s>] [--menu-current <id>] [--leftnav <f>]\n\                 [--blog-config <c>] [--blog-base <b>] [--byline <t>] [--mdlink <href>] <odoc.html>\n\      wrap rendered odoc HTML in a site template (--blog-config expands a\n\      {%wodoc:blog-latest%} marker with that blog's latest-posts fragment;\n\      --byline inserts a meta line after the title)\n\  wodoc nav --api <indexdoc> --base <b> --lib <l> [--wrapper <W>] [--heading <h>]\n\            [--skip-title <t>]..\n\      build an API module navigation fragment from a curated odoc index\n\  wodoc resolve-refs --base <b> --sibling <Mod=seg/seg/..> [--sibling ..] <file>..\n\      link cross-package sibling references (rewrites files in place)\n\  wodoc convert <file.wiki>\n\      best-effort wikicréole -> .mld migration aid (review the output)\n\  wodoc build --config <doc/wodoc> --out <dir> --menu <menu.html|URL> [--label <v>]\n\              [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>] [--nav <f>]\n\              [--strict-refs]\n\      turn-key: assemble a whole odoc tree into the themed site from a config\n\      (--menu accepts a local file or an http(s) URL, fetched with curl;\n\       --local also fetches the shared /css//img/ assets for local preview;\n\       --strict-refs fails the build on a dead ref or a leftover wiki image)\n\  wodoc release --site <gh-pages-dir> --version <v> [--from dev]\n\      freeze <site>/<from> as the stable <site>/<version> + repoint `latest`\n\  wodoc pin-deps --site <gh-pages-dir> --version <v>\n\      point the links of <site>/<v> into other projects' dev docs at their\n\      latest (release does it; this repairs a version frozen before)\n\  wodoc blog-nav --config <doc/wodoc> [--base <b>]\n\      the blog's left-nav block (for assemble --leftnav)\n\  wodoc blog-feed --config <doc/wodoc> --base-url <origin> [--blog-path <p>]\n\                  [--feed-path /feed.xml] [--title <t>] [--author <a>]\n\      an Atom feed of the blog posts (syndication, e.g. OCaml Planet)\n\  wodoc blog-llms --config <doc/wodoc> --md-dir <odoc md dir> --out <blog root>\n\                  [--title <t>] [--summary <s>]\n\      the posts' Markdown twins, plus the blog's llms.txt and llms-full.txt\n\  wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..\n\      fix flat cross-project links to wrapped libs (Eliom_content -> Eliom/Content)\n\      by probing the co-located target trees under <root>\n\nExcept resolve-refs, build, release, pin-deps, blog-llms and requalify-xrefs\n(which write files), each command writes to stdout.";
+    "wodoc - an odoc driver for complete styled websites\n\nUsage:\n\  wodoc preprocess <file.mld>\n\      rewrite {%wodoc:..%} -> {%html:<!--wodoc:..-->%}\n\  wodoc render [--markdown] <odoc.html|odoc.md>\n\      turn wodoc markers in odoc HTML into real HTML (--markdown: drop them\n\      from odoc's Markdown output, keeping images and block-link targets)\n\  wodoc assemble --template <tmpl.html> [--current <id>] [--menu <f>]\n\                 [--subproject <s>] [--menu-current <id>] [--leftnav <f>]\n\                 [--blog-config <c>] [--blog-base <b>] [--byline <t>] [--mdlink <href>] <odoc.html>\n\      wrap rendered odoc HTML in a site template (--blog-config expands a\n\      {%wodoc:blog-latest%} marker with that blog's latest-posts fragment;\n\      --byline inserts a meta line after the title)\n\  wodoc nav --api <indexdoc> --base <b> --lib <l> [--wrapper <W>] [--heading <h>]\n\            [--skip-title <t>]..\n\      build an API module navigation fragment from a curated odoc index\n\  wodoc resolve-refs --base <b> --sibling <Mod=seg/seg/..> [--sibling ..] <file>..\n\      link cross-package sibling references (rewrites files in place)\n\  wodoc convert <file.wiki>\n\      best-effort wikicréole -> .mld migration aid (review the output)\n\  wodoc build --config <doc/wodoc> --out <dir> --menu <menu.html|URL> [--label <v>]\n\              [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>] [--nav <f>]\n\              [--strict-refs] [--dep-version <dir>=<version>]..\n\      turn-key: assemble a whole odoc tree into the themed site from a config\n\      (--menu accepts a local file or an http(s) URL, fetched with curl;\n\       --local also fetches the shared /css//img/ assets for local preview;\n\       --strict-refs fails the build on a dead ref or a leftover wiki image;\n\       --dep-version links a hosted project's <version> docs, not latest or dev)\n\  wodoc release --site <gh-pages-dir> --version <v> [--from dev]\n\      freeze <site>/<from> as the stable <site>/<version> + repoint `latest`\n\  wodoc pin-deps --site <gh-pages-dir> --version <v>\n\      point the links of <site>/<v> into other projects' dev docs at their\n\      latest (release does it; this repairs a version frozen before)\n\  wodoc blog-nav --config <doc/wodoc> [--base <b>]\n\      the blog's left-nav block (for assemble --leftnav)\n\  wodoc blog-feed --config <doc/wodoc> --base-url <origin> [--blog-path <p>]\n\                  [--feed-path /feed.xml] [--title <t>] [--author <a>]\n\      an Atom feed of the blog posts (syndication, e.g. OCaml Planet)\n\  wodoc blog-llms --config <doc/wodoc> --md-dir <odoc md dir> --out <blog root>\n\                  [--title <t>] [--summary <s>]\n\      the posts' Markdown twins, plus the blog's llms.txt and llms-full.txt\n\  wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..\n\      fix flat cross-project links to wrapped libs (Eliom_content -> Eliom/Content)\n\      by probing the co-located target trees under <root>\n\nExcept resolve-refs, build, release, pin-deps, blog-llms and requalify-xrefs\n(which write files), each command writes to stdout.";
   exit 2
 
 (* minimal flag parser: returns (assoc of --flag value, positional args) *)
@@ -75,6 +75,44 @@ let parse_args args =
     | [] -> flags, List.rev pos
   in
   go [] [] args
+
+(* [checked_args cmd ~known ~repeatable args]: [parse_args args], failing on
+   an option [cmd] does not take, on an option outside [repeatable] given
+   twice, on an option given last without its value and on any other leftover
+   argument, so that a typo cannot be silently ignored. [--help] and [-h]
+   print the usage. *)
+let checked_args cmd ~known ~repeatable args =
+  if List.mem "--help" args || List.mem "-h" args then usage ();
+  let flags, pos = parse_args args in
+  let fail fmt =
+    Printf.ksprintf
+      (fun m ->
+         Printf.eprintf "wodoc %s: %s\n" cmd m;
+         exit 2)
+      fmt
+  in
+  ignore
+    (List.fold_left
+       (fun seen (k, v) ->
+          if not (List.mem k known)
+          then fail "unknown option --%s" k
+          else if
+            String.starts_with ~prefix:"--" v
+            && List.mem (String.sub v 2 (String.length v - 2)) known
+          then fail "option --%s needs a value" k
+          else if List.mem k seen && not (List.mem k repeatable)
+          then fail "option --%s given twice" k
+          else k :: seen)
+       [] flags);
+  (match pos with
+  | [] -> ()
+  | a :: _ when String.starts_with ~prefix:"--" a ->
+      let k = String.sub a 2 (String.length a - 2) in
+      if List.mem k known
+      then fail "option %s needs a value" a
+      else fail "unknown option %s" a
+  | a :: _ -> fail "unexpected argument %s" a);
+  flags
 
 (* Resolve a blog's [(dir …)] relative to the config file (like dune paths),
    so it is found regardless of the build script's cwd (e.g. the vitrine builds
@@ -281,7 +319,9 @@ let () =
           in
           let side = Option.value ~default:"" (List.assoc_opt "side" flags) in
           let self = Option.value ~default:"" (List.assoc_opt "self" flags) in
-          Wodoc.Resolve.deps ~hosted ~relroot ~version ~side ~self
+          Wodoc.Resolve.deps ~hosted ~relroot
+            ~version:(fun _ -> version)
+            ~side ~self
         else
           let siblings =
             List.filter_map
@@ -322,7 +362,20 @@ let () =
           (fun a -> a <> "--latest" && a <> "--local" && a <> "--strict-refs")
           args
       in
-      let flags, _ = parse_args args in
+      let flags =
+        checked_args "build"
+          ~known:
+            [ "config"
+            ; "out"
+            ; "menu"
+            ; "label"
+            ; "src"
+            ; "md-src"
+            ; "mld-dir"
+            ; "nav"
+            ; "dep-version" ]
+          ~repeatable:["dep-version"] args
+      in
       let req k =
         match List.assoc_opt k flags with Some v -> v | None -> usage ()
       in
@@ -341,6 +394,34 @@ let () =
         match List.assoc_opt "nav" flags with
         | Some f -> {c with nav = read_config Wodoc.Config.nav_of_string f}
         | None -> c
+      in
+      (* --dep-version <dir>=<version>, repeatable: the version a manual for an
+         older release links to in a hosted project, instead of its latest. *)
+      let dep_pins =
+        List.fold_left
+          (fun pins (k, v) ->
+             if k <> "dep-version"
+             then pins
+             else
+               let fail why =
+                 Printf.eprintf "wodoc build: --dep-version %s: %s\n" v why;
+                 exit 1
+               in
+               match String.index_opt v '=' with
+               | None | Some 0 -> fail "expected <dir>=<version>"
+               | Some i ->
+                   let dir = String.sub v 0 i
+                   and ver = String.sub v (i + 1) (String.length v - i - 1) in
+                   if not (List.exists (fun (_, (d, _, _)) -> d = dir) c.hosted)
+                   then
+                     fail
+                       (dir ^ " is not the directory of a (hosted ..) project")
+                   else if not (Wodoc.Util.is_version_segment ver)
+                   then fail (Printf.sprintf "bad version %S" ver)
+                   else if List.mem_assoc dir pins
+                   then fail (dir ^ " is pinned twice")
+                   else (dir, ver) :: pins)
+          [] (List.rev flags)
       in
       let label = Option.value ~default:"dev" (List.assoc_opt "label" flags) in
       (* --src points at a prebuilt odoc _html tree; without it, build it here.
@@ -595,6 +676,7 @@ let () =
       try
         Wodoc.Build.run c ~src ~md_src ~md_package ~out:(req "out") ~label ~menu
           ~assets_dir:(Filename.dirname cfg) ~local ~set_latest ~strict_refs
+          ~dep_pins
       with
       | Wodoc.Lint.Dead_markup m | Wodoc.Page_tree.Missing m ->
           prerr_endline m; exit 1

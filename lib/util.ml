@@ -51,3 +51,12 @@ let files dir =
   match Unix.stat dir with
   | {Unix.st_kind = Unix.S_DIR; _} -> walk ""
   | _ | (exception Unix.Unix_error _) -> []
+
+let is_version_segment v =
+  v <> ""
+  && v.[0] <> '.'
+  && String.for_all
+       (function
+         | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '.' | '_' | '-' -> true
+         | _ -> false)
+       v

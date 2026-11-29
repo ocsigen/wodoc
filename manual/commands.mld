@@ -113,7 +113,7 @@ projects and deployment) see {{!page-"building-a-site"}Building a complete site}
 {@text[
 wodoc build --config <doc/wodoc> --out <dir> [--menu <menu.html|URL>] [--label <v>]
             [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>] [--nav <f>]
-            [--strict-refs]
+            [--strict-refs] [--dep-version <dir>=<version>]..
 ]}
 
 [--menu] is optional: without it, wodoc generates a default top bar. Pass it to
@@ -126,6 +126,13 @@ image and did not: a reference odoc could not resolve and no rewriting pass coul
 repair, or a wikicréole image a wiki conversion left behind ([{{file.png|alt}}]:
 odoc has no image syntax, so it survives as literal text). Every build reports
 those; [--strict-refs] is how a doc CI keeps them from shipping.
+
+[--dep-version <dir>=<version>] makes the cross-project links into the
+[(hosted …)] project deployed in [<dir>] go to its [<version>] docs instead of
+[latest] (or [dev] for a [dev] build). A manual for an older release passes
+it for each project, so that it links to the APIs of the release it describes
+(e.g. the Ocsigen tutorial 8.0, which documents Eliom 12:
+[--dep-version eliom=12.1]). Repeat it for several projects.
 
 Only {e repairable} references count. A reference into a dependency the site does
 not host ([Stdlib], [Ppxlib]) is expected and nothing here can fix it, as is a
@@ -192,9 +199,10 @@ backend has no [--remap]: a reference into another package is a link relative
 to odoc's own output tree, where each package is a directory, and leads nowhere
 once the site is deployed. wodoc re-aims it the way it does the HTML: at the
 twin of a project the site hosts (the [(hosted …)] table, in its [dev] or
-[latest] docs like the HTML), else at the package's documentation on ocaml.org,
-at the version the HTML links to. A link between two packages of the project
-follows the pages the manual-root layout moves.
+[latest] docs like the HTML, or the version [--dep-version] gives), else at
+the package's documentation on ocaml.org, at the version the HTML links to. A
+link between two packages of the project follows the pages the manual-root
+layout moves.
 
 Markdown generation is {b on by default}, and a project that asks for it {b fails
 the build} when it cannot produce it: the twins and the indexes are published
@@ -219,6 +227,10 @@ a flat [<W>_<x>] segment after a [<dir>.<lib>/], it tries [<W>/<Cap x>] then
 [<W>/<W>_<x>] and keeps the link whose target exists.
 [--wrapped <dir>=<Wrapper>] (repeatable) lists the wrapped projects (e.g.
 [eliom=Eliom], [ocsigen-toolkit=Ot]).
+
+This is a repair for docs already published. A manual for an older release
+that keeps its flat names should rather link to the docs of that release, with
+[wodoc build --dep-version] (see above), where those names still exist.
 
 {2 Releasing a stable version}
 

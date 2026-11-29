@@ -817,8 +817,10 @@ let md_alternate ~md_src ~base ~rel ~orel =
    preferred Manual ordering for the llms.txt index ({!Llms.write}). *)
 let nav_md_order nav = List.map md_twin (nav_paths nav)
 
-(* [run cfg ~src ~out ~label ~menu ~set_latest]: assemble [src] (an odoc _html
-   tree) into [out]/<label-relative> using the project [cfg]. *)
+(* [run cfg ~src ~out ~label ~menu ~set_latest ~strict_refs ~dep_pins]: assemble
+   [src] (an odoc _html tree) into [out]/<label-relative> using the project
+   [cfg]. [dep_pins] maps the directory of a hosted project to the version its
+   links go to, instead of [latest] (or [dev] for a [dev] build). *)
 (* Raised when the Markdown tree the build was handed turns out to be missing or
    empty. The .md twins and llms.txt are published files and a version directory
    is deployed wholesale (clean:true), so shipping the site without them would
@@ -837,6 +839,7 @@ let run
       ~local
       ~set_latest
       ~strict_refs
+      ~dep_pins
   =
   mkdir_p out;
   (* no --menu given: use the built-in default top bar (Theme.menu) *)
@@ -976,8 +979,15 @@ let run
   in
   (* A development manual documents development APIs, so it links into the other
      projects' [dev] docs; a released one into their [latest]. Every hosted
-     project publishes both. *)
-  let dep_version = if label = "dev" then "dev" else "latest" in
+     project publishes both. [dep_pins] maps the directory of a hosted project
+     to the version to link to instead: a manual for an older release
+     describes the APIs of that release's dependencies, still deployed under
+     their own version directory. *)
+  let dep_version dir =
+    match List.assoc_opt dir dep_pins with
+    | Some v -> v
+    | None -> if label = "dev" then "dev" else "latest"
+  in
   (* The cross-reference post-pass, the same for every project shape: sibling
      packages of this doc first, then the cross-project [(hosted ..)] table.
      [variant] is the key of the page's variant, "" for a page that has none --

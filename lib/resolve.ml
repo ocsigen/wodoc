@@ -281,7 +281,7 @@ let find_hosted hosted pkg =
    page, or any page of a project without [(variants)] -- links to the server
    library: that is the variant the Ocsigen manuals describe. *)
 let dep_base relroot version side dir layout pkg =
-  let b = relroot ^ "/" ^ dir ^ "/" ^ version in
+  let b = relroot ^ "/" ^ dir ^ "/" ^ version dir in
   let side = if side = "" then "server" else side in
   match layout with
   | Multilib -> b ^ "/" ^ dir ^ "." ^ side
@@ -299,7 +299,7 @@ let hosted_page_url relroot version dir layout pkg page =
   let prefix =
     match layout with Multilib | Root -> "" | Subdir -> pkg ^ "/"
   in
-  Printf.sprintf "%s/%s/%s/%s%s" relroot dir version prefix page
+  Printf.sprintf "%s/%s/%s/%s%s" relroot dir (version dir) prefix page
 
 (* the start of a package's documentation on ocaml.org: groups 1 and 2 are the
    package and its version *)
@@ -556,7 +556,7 @@ let foreign_link ~hosted ~versions ~version ~relroot pkg dirs file anchor =
         | Subdir, true -> [pkg; file]
         | Subdir, false -> (pkg :: dirs) @ [file]
       in
-      Printf.sprintf "%s/%s/%s/%s%s" relroot dir version
+      Printf.sprintf "%s/%s/%s/%s%s" relroot dir (version dir)
         (String.concat "/" path) anchor
   | None ->
       let ver = Option.value ~default:"latest" (List.assoc_opt pkg versions) in

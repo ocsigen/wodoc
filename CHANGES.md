@@ -33,6 +33,9 @@ Config simplifications (breaking):
   entry vanished from the menu, with no warning. The retired stanzas name their
   replacement. Any config error is now reported with its file name instead of
   as an uncaught exception.
+- Likewise, `wodoc build` rejects an option it does not take, an option given
+  twice (except `--dep-version`), an option without its value and an argument
+  that belongs to no option, where it used to ignore them or keep the last one.
 - A block container a marker opens or closes (`section`, `header`, `nav`, …) is
   taken out of the paragraph odoc wraps the marker in, at either end of it. A
   closing tag left inside ended that paragraph where the browser saw it, leaving
@@ -126,6 +129,9 @@ Cross-project references:
   of the frozen copy at the `latest` docs; the versions released before kept
   following the dependencies' `dev` docs. `wodoc pin-deps --site <s> --version
   <v>` repairs such a version.
+- `wodoc build --dep-version <dir>=<version>` makes the links into a hosted
+  project go to the docs of that version instead of `latest` (or `dev`), so
+  that a manual for an older release links to the APIs of that release.
 - Every build now reports the markup that was meant to become a link or an image
   and did not (a dead reference, a wikicréole image the wiki conversion left
   behind) and `wodoc build --strict-refs` makes that a build failure, for a doc

@@ -21,7 +21,7 @@ let check name ~expected actual =
 
 (* A single-package build (eliom through odoc_driver): odoc's tree holds
    [eliom/…], deployed at the version root. *)
-let eliom ?(versions = []) ?(version = "latest") ~src link =
+let eliom ?(versions = []) ?(version = fun _ -> "latest") ~src link =
   let out =
     String.sub src (String.length "eliom/")
       (String.length src - String.length "eliom/")
@@ -63,7 +63,15 @@ let () =
     (eliom ~src:api "./../../ocsigen-toolkit/ocsigen-toolkit.server/Ot-Popup.md");
   check "a dev build links to the dev docs"
     ~expected:(link "../../../tyxml/dev/tyxml/ppx.md")
-    (eliom ~version:"dev" ~src:manual "./../../tyxml/ppx.md");
+    (eliom ~version:(fun _ -> "dev") ~src:manual "./../../tyxml/ppx.md");
+  (* a manual for an older release pins the version of some projects *)
+  let pinned = function "ocsigenserver" -> "7.0" | _ -> "latest" in
+  check "a pinned project"
+    ~expected:(link "../../../ocsigenserver/7.0/config.md")
+    (eliom ~version:pinned ~src:manual "./../../ocsigenserver/config.md");
+  check "an unpinned project"
+    ~expected:(link "../../../tyxml/latest/tyxml/ppx.md")
+    (eliom ~version:pinned ~src:manual "./../../tyxml/ppx.md");
   (* other packages: their documentation on ocaml.org, nested like the HTML *)
   check "ocaml.org module type, known version"
     ~expected:
@@ -99,7 +107,8 @@ let () =
   check "fenced code"
     ~expected:
       "```\n[x](./../../tyxml/ppx.md)\n```\n[x](../../../tyxml/latest/tyxml/ppx.md)"
-    (Wodoc.Resolve.markdown ~hosted ~versions:[] ~version:"latest"
+    (Wodoc.Resolve.markdown ~hosted ~versions:[]
+       ~version:(fun _ -> "latest")
        ~own:["eliom"] ~deployed:Fun.id ~base:".." ~src:manual
        ~out:"clientserver/html.md"
        "```\n[x](./../../tyxml/ppx.md)\n```\n[x](./../../tyxml/ppx.md)");
@@ -107,7 +116,8 @@ let () =
      (a manual-root project): a link from another of its packages is re-aimed
      at where the target now is, and a link that already reaches it is kept. *)
   let srv ~src ~out ~base target =
-    Wodoc.Resolve.markdown ~hosted ~versions:[] ~version:"latest"
+    Wodoc.Resolve.markdown ~hosted ~versions:[]
+      ~version:(fun _ -> "latest")
       ~own:["srv"; "srv-compat"]
       ~deployed:(fun t ->
         if String.starts_with ~prefix:"srv/" t
