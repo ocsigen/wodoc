@@ -123,6 +123,8 @@ Cross-project references:
 - A reference odoc could not resolve keeps the kind the `.mld` source gave it
   (`{!M.type-t}`, `{!M.exception-E}`, `{!type:M.t}`): it links to `#type-t` or
   `#exception-E`, where wodoc used to guess `#val-t` for every lowercase name.
+- A type odoc could not resolve in a signature (`'a Lwt.t` in a `val`) links to
+  `#type-t`, not `#val-t`, in another project as in a sibling package.
 - A resolved link to a manual page in a subdirectory of another project's manual
   (`workflow/mobile.html` in Eliom) goes to that page, not under a library
   (`eliom.server/workflow/mobile.html`, a missing page).
