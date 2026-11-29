@@ -56,6 +56,10 @@ adds nothing.
   $ wodoc preprocess refs.mld > once.mld
   $ wodoc preprocess once.mld | diff once.mld -
 
+The page can also come from a pipe:
+
+  $ cat refs.mld | wodoc preprocess /dev/stdin | diff once.mld -
+
 odoc keeps the marker as an HTML comment, right before the reference. The
 rendering pass turns it into a sentinel for the resolver:
 
