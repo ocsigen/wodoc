@@ -63,7 +63,7 @@ let generate_markdown ~odocls ~out =
 
 let usage () =
   prerr_endline
-    "wodoc - an odoc driver for complete styled websites\n\nUsage:\n\  wodoc preprocess <file.mld>\n\      rewrite {%wodoc:..%} -> {%html:<!--wodoc:..-->%}\n\  wodoc render [--markdown] <odoc.html|odoc.md>\n\      turn wodoc markers in odoc HTML into real HTML (--markdown: drop them\n\      from odoc's Markdown output, keeping images and block-link targets)\n\  wodoc assemble --template <tmpl.html> [--current <id>] [--menu <f>]\n\                 [--subproject <s>] [--menu-current <id>] [--leftnav <f>]\n\                 [--blog-config <c>] [--blog-base <b>] [--byline <t>] [--mdlink <href>] <odoc.html>\n\      wrap rendered odoc HTML in a site template (--blog-config expands a\n\      {%wodoc:blog-latest%} marker with that blog's latest-posts fragment;\n\      --byline inserts a meta line after the title)\n\  wodoc nav --api <indexdoc> --base <b> --lib <l> [--wrapper <W>] [--heading <h>]\n\            [--skip-title <t>]..\n\      build an API module navigation fragment from a curated odoc index\n\  wodoc resolve-refs --base <b> --sibling <Mod=seg/seg/..> [--sibling ..] <file>..\n\      link cross-package sibling references (rewrites files in place)\n\  wodoc convert <file.wiki>\n\      best-effort wikicréole -> .mld migration aid (review the output)\n\  wodoc build --config <doc/wodoc> --out <dir> --menu <menu.html|URL> [--label <v>]\n\              [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>] [--nav <f>]\n\              [--strict-refs] [--dep-version <dir>=<version>]..\n\      turn-key: assemble a whole odoc tree into the themed site from a config\n\      (--menu accepts a local file or an http(s) URL, fetched with curl;\n\       --local also fetches the shared /css//img/ assets for local preview;\n\       --strict-refs fails the build on a dead ref or a leftover wiki image;\n\       --dep-version links a hosted project's <version> docs, not latest or dev)\n\  wodoc release --site <gh-pages-dir> --version <v> [--from dev]\n\      freeze <site>/<from> as the stable <site>/<version> + repoint `latest`\n\  wodoc pin-deps --site <gh-pages-dir> --version <v>\n\      point the links of <site>/<v> into other projects' dev docs at their\n\      latest (release does it; this repairs a version frozen before)\n\  wodoc blog-nav --config <doc/wodoc> [--base <b>]\n\      the blog's left-nav block (for assemble --leftnav)\n\  wodoc blog-feed --config <doc/wodoc> --base-url <origin> [--blog-path <p>]\n\                  [--feed-path /feed.xml] [--title <t>] [--author <a>]\n\      an Atom feed of the blog posts (syndication, e.g. OCaml Planet)\n\  wodoc blog-llms --config <doc/wodoc> --md-dir <odoc md dir> --out <blog root>\n\                  [--title <t>] [--summary <s>]\n\      the posts' Markdown twins, plus the blog's llms.txt and llms-full.txt\n\  wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..\n\      fix flat cross-project links to wrapped libs (Eliom_content -> Eliom/Content)\n\      by probing the co-located target trees under <root>\n\nExcept resolve-refs, build, release, pin-deps, blog-llms and requalify-xrefs\n(which write files), each command writes to stdout.";
+    "wodoc - an odoc driver for complete styled websites\n\nUsage:\n\  wodoc preprocess <file.mld>\n\      rewrite {%wodoc:..%} -> {%html:<!--wodoc:..-->%}\n\  wodoc render [--markdown] <odoc.html|odoc.md>\n\      turn wodoc markers in odoc HTML into real HTML (--markdown: drop them\n\      from odoc's Markdown output, keeping images and block-link targets)\n\  wodoc assemble --template <tmpl.html> [--current <id>] [--menu <f>]\n\                 [--subproject <s>] [--menu-current <id>] [--leftnav <f>]\n\                 [--blog-config <c>] [--blog-base <b>] [--byline <t>] [--mdlink <href>] <odoc.html>\n\      wrap rendered odoc HTML in a site template (--blog-config expands a\n\      {%wodoc:blog-latest%} marker with that blog's latest-posts fragment;\n\      --byline inserts a meta line after the title)\n\  wodoc nav --api <indexdoc> --base <b> --lib <l> [--wrapper <W>] [--heading <h>]\n\            [--skip-title <t>]..\n\      build an API module navigation fragment from a curated odoc index\n\  wodoc resolve-refs --base <b> --sibling <Mod=seg/seg/..> [--sibling ..] <file>..\n\      link cross-package sibling references (rewrites files in place)\n\  wodoc convert <file.wiki>\n\      best-effort wikicréole -> .mld migration aid (review the output)\n\  wodoc build --config <doc/wodoc> --out <dir> --menu <menu.html|URL> [--label <v>]\n\              [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>] [--nav <f>]\n\              [--strict-refs] [--dep-version <dir>=<version>]..\n\      turn-key: assemble a whole odoc tree into the themed site from a config\n\      (--menu accepts a local file or an http(s) URL, fetched with curl;\n\       --local also fetches the shared /css//img/ assets for local preview;\n\       --strict-refs fails the build on a dead ref or a leftover wiki image;\n\       --dep-version links a hosted project's <version> docs, not latest or dev)\n\  wodoc release --site <gh-pages-dir> --version <v> [--from dev]\n\      freeze <site>/<from> as the stable <site>/<version> + repoint `latest`\n\  wodoc pin-deps --site <gh-pages-dir> --version <v>\n\      point the links of <site>/<v> into other projects' dev docs at their\n\      latest (release does it; this repairs a version frozen before)\n\  wodoc blog-nav --config <doc/wodoc> [--base <b>]\n\      the blog's left-nav block (for assemble --leftnav)\n\  wodoc blog-feed --config <doc/wodoc> --base-url <origin> [--blog-path <p>]\n\                  [--feed-path /feed.xml] [--title <t>] [--author <a>]\n\      an Atom feed of the blog posts (syndication, e.g. OCaml Planet)\n\  wodoc blog-llms --config <doc/wodoc> --md-dir <odoc md dir> --out <blog root>\n\                  [--title <t>] [--summary <s>]\n\      the posts' Markdown twins, plus the blog's llms.txt and llms-full.txt\n\  wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..\n\      fix flat cross-project links to wrapped libs (Eliom_content -> Eliom/Content)\n\      by probing the co-located target trees under <root>\n\  wodoc sitemap --base <URL> --listing <url-path>=<file>.. [--min-size <bytes>]\n\      a sitemap.xml of the pages of file listings (<size><TAB><path> per line),\n\      skipping the HTML files under --min-size bytes (1024: redirection stubs)\n\nExcept resolve-refs, build, release, pin-deps, blog-llms and requalify-xrefs\n(which write files), each command writes to stdout.";
   exit 2
 
 (* minimal flag parser: returns (assoc of --flag value, positional args) *)
@@ -824,4 +824,63 @@ let () =
           | Error m ->
               prerr_endline ("wodoc blog-llms: " ^ m);
               exit 1))
+  | _ :: "sitemap" :: args ->
+      (* a sitemap of a site made of several repositories, from listings of
+         their files, so that no page needs to be downloaded *)
+      let flags =
+        checked_args "sitemap"
+          ~known:["base"; "listing"; "min-size"]
+          ~repeatable:["listing"] args
+      in
+      let fail fmt =
+        Printf.ksprintf
+          (fun m ->
+             prerr_endline ("wodoc sitemap: " ^ m);
+             exit 1)
+          fmt
+      in
+      let base =
+        match List.assoc_opt "base" flags with
+        | Some b when Wodoc.Util.is_url b -> b
+        | Some b -> fail "--base %s: expected an http:// or https:// URL" b
+        | None -> usage ()
+      in
+      let min_size =
+        match List.assoc_opt "min-size" flags with
+        | None -> 1024
+        | Some s -> (
+          match int_of_string_opt s with
+          | Some n when n >= 0 -> n
+          | _ -> fail "--min-size %s: expected a number of bytes" s)
+      in
+      let listings =
+        List.rev
+          (List.filter_map
+             (fun (k, v) ->
+                if k <> "listing"
+                then None
+                else
+                  match String.index_opt v '=' with
+                  | None -> fail "--listing %s: expected <url-path>=<file>" v
+                  | Some i -> (
+                      let prefix = String.sub v 0 i
+                      and file =
+                        String.sub v (i + 1) (String.length v - i - 1)
+                      in
+                      match Wodoc.Util.read_file file with
+                      | exception Sys_error m -> fail "%s" m
+                      | s -> (
+                        match Wodoc.Sitemap.parse_listing s with
+                        | Ok files -> Some (prefix, files)
+                        | Error m -> fail "%s: %s" file m)))
+             flags)
+      in
+      if listings = [] then usage ();
+      let pages = Wodoc.Sitemap.pages ~min_size listings in
+      let n = List.length pages in
+      if n > Wodoc.Sitemap.max_urls
+      then
+        fail "%d pages, more than the %d a sitemap may list" n
+          Wodoc.Sitemap.max_urls;
+      print_string (Wodoc.Sitemap.render ~base pages)
   | _ -> usage ()

@@ -427,6 +427,39 @@ before anything is written.
 
 All three read post metadata via {!Wodoc.Blog}.
 
+{1 [wodoc sitemap]}
+
+{@text[
+wodoc sitemap --base <URL> --listing <url-path>=<file>.. [--min-size <bytes>]
+]}
+
+Prints a {{:https://www.sitemaps.org/protocol.html}sitemap} of a site made of
+several repositories, such as ocsigen.org, where each project publishes its
+docs from its own [gh-pages] branch. It reads listings of files rather than the
+files, so that the repositories need not be downloaded. Each [--listing] gives
+the URL path a listing is served at ([eliom/latest], or nothing for the site
+root) and a file with one line per file, [<size><TAB><path>], the path
+relative to that URL path. A path that git puts in quotes (for its unusual
+bytes) is unquoted, and a carriage return ending a line is ignored. The
+listing of a local branch comes from
+[git ls-tree -r --format='%(objectsize)%x09%(path)' <tree>]; that of a
+remote one, without cloning it, from the GitHub trees API, which truncates a
+tree too large for one answer (the [error] below stops on it):
+
+{@sh[
+gh api 'repos/ocsigen/eliom/git/trees/gh-pages:13.0?recursive=1' \
+  --jq 'if .truncated then error("truncated tree") else
+         .tree[] | select(.type == "blob") | "\(.size)\t\(.path)" end'
+]}
+
+The sitemap lists every HTML file other than [404.html], with an [index.html]
+given as its directory, under [--base], the [http://] or [https://] origin
+of the site, such as [https://ocsigen.org]. The HTML files under
+[--min-size] bytes, 1024 by default, are left out: they are the redirection
+stubs of renamed pages, and a wodoc page is always larger. The command fails
+if a listing has a malformed line, or if the site has more than the 50,000
+pages a sitemap may list.
+
 {1 Putting it together}
 
 The turn-key way is a single [wodoc build] per version, configured by [doc/wodoc].

@@ -17,6 +17,7 @@ Wodoc.Config
 Wodoc.Build
 Wodoc.Blog
 Wodoc.Llms
+Wodoc.Sitemap
 Wodoc.Theme
 }
 
@@ -37,5 +38,7 @@ Wodoc.Theme
   section and a "latest posts" landing fragment.
 - {!Wodoc.Llms}: generate the [llms.txt] / [llms-full.txt] index from the
   Markdown twin tree (the LLM-friendly view of a built site).
+- {!Wodoc.Sitemap}: the sitemap of a site made of several repositories, from
+  listings of their files.
 - {!Wodoc.Theme}: the built-in default assets (theme stylesheet, top bar)
   shipped when a project configures none.

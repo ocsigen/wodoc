@@ -72,6 +72,11 @@ Config simplifications (breaking):
   documentation: a Markdown twin of each post, with its publication date and
   authors under the title, and the blog's `llms.txt` and `llms-full.txt`.
   A post's author is now every `@author` tag, not only the first one.
+- `wodoc sitemap` writes the sitemap of a site made of several repositories,
+  such as ocsigen.org, from listings of their files with their sizes (as
+  `git ls-tree` or the GitHub trees API give them), so that no page needs to be
+  downloaded. The HTML files under `--min-size` bytes (1024 by default) are taken
+  to be redirection stubs and left out.
 - A blog excerpt is no longer cut inside a UTF-8 character, which made the Atom
   feed invalid when the 240th byte fell in an accented letter.
 - odoc's package list is left out of the Markdown twins, as it is of the HTML.
