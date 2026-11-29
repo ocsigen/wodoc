@@ -34,10 +34,10 @@ val html :
     (both [xref-unresolved] spans and bare [<code>] qualified names), outside
     [<pre>] blocks, and returns the new HTML. A [<!--wodoc-ref:KIND-->]
     sentinel right before a reference gives its kind, which odoc does not
-    render for an unresolved one. Without a sentinel, a lowercase last
-    component is taken for a type in an unresolved path in code (a dotted
-    path in a span with no [title], as odoc renders it there), and for a value
-    elsewhere. *)
+    render for an unresolved one. Without a sentinel, a last component that
+    does not start with an uppercase letter is taken for a type in an
+    unresolved path in code (a dotted path in a span with no [title], as odoc
+    renders it there), and for a value elsewhere. *)
 
 (** How a hosted project's libraries are laid out under [<dir>/latest/]. Below
     a library, the module path is odoc's in every layout. *)

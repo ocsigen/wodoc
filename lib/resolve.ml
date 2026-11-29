@@ -82,8 +82,9 @@ let global_sub re f s =
    [rest] below a root module, for a reference of kind [kind] ("" if unknown):
    a value, a type or an exception is a member of its parent module's page,
    anchored after its kind; anything else is a module, a directory of its own.
-   Without a kind (a reference in prose whose source did not name it), a
-   lowercase last component is taken for a value. *)
+   Without a kind (a reference in prose whose source did not name it), a last
+   component that does not start with an uppercase letter is taken for a
+   value. *)
 let member_anchor kind rest =
   match List.rev rest with
   | [] -> [], ""
@@ -93,7 +94,7 @@ let member_anchor kind rest =
       | "val" | "method" -> member "val"
       | "type" -> member "type"
       | "exception" -> member "exception"
-      | "" when String.length last > 0 && is_lower last.[0] -> member "val"
+      | "" when last <> "" && not (is_upper last.[0]) -> member "val"
       | _ -> rest, "")
 
 (* [link_for siblings base raw] is the relative URL for a qualified name rooted

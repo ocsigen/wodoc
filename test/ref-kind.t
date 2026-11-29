@@ -112,6 +112,7 @@ prose has a title, and keeps the guess for a value:
   > <code><span class="keyword">module</span> I : <span class="xref-unresolved">Lwt</span>.Infix</code>
   > <code><span class="xref-unresolved">Lwt</span>._t</code>
   > <p>See <span class="xref-unresolved" title="Lwt.bind">bind</span>.</p>
+  > <p>See <span class="xref-unresolved" title="Lwt._bar">bar</span>.</p>
   > EOF
   $ wodoc resolve-refs --relroot ../.. --self tuto \
   >   --hosted eliom=eliom:multilib:Eliom --hosted lwt=lwt:subdir: sig.html
@@ -121,6 +122,7 @@ prose has a title, and keeps the guess for a value:
   <code><span class="keyword">module</span> I : <a href="../../lwt/latest/lwt/Lwt/Infix/index.html">Lwt.Infix</a></code>
   <code><a href="../../lwt/latest/lwt/Lwt/index.html#type-_t">Lwt._t</a></code>
   <p>See <a href="../../lwt/latest/lwt/Lwt/index.html#val-bind">bind</a>.</p>
+  <p>See <a href="../../lwt/latest/lwt/Lwt/index.html#val-_bar">bar</a>.</p>
 
 Likewise for a sibling package:
 
