@@ -70,8 +70,8 @@ a module: at the version root for `multilib`/`root`, under `<pkg>/` for `subdir`
 Module pages (`<Mod>/…/index.html`) keep odoc's module path verbatim: nested
 under the wrapper for a doc built against a wrapped release (eliom 13,
 ocsigenserver 8), flat for one built against an older release (eliom 12,
-ocsigenserver 7). Such a flat link misses on a current tree, which
-`requalify-xrefs` repairs.
+ocsigenserver 7). Such a flat link misses on a current tree: a manual that uses
+those names links to the older release with `wodoc build --dep-version`.
 
   $ cat > res.html <<'HTML'
   > <a href="https://ocaml.org/p/ocsigenserver/7.0/doc/config.html">cfg page</a>
