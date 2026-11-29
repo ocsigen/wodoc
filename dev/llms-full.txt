@@ -554,7 +554,7 @@ odoc leaves some references dead in the HTML; these stanzas rewrite them (see [`
 
 | Stanza | Meaning |
 | --- | --- |
-| `(odoc-driver <pkg>)` | build the API with `odoc_driver <pkg> --remap` (the engine ocaml.org uses) instead of `dune build @doc`; needed when several libraries of the package share module names (implied by `(variants …)`) |
+| `(odoc-driver <pkg> …)` | build the API with `odoc_driver <pkg> … --remap` (the engine ocaml.org uses) instead of `dune build @doc`, documenting the packages listed (the first is the main one, holding the manual); needed when several libraries of the package share module names (implied by `(variants …)`) |
 | `(profile <p>)` | dune build profile (e.g. `release`) for the `dune build @doc` |
 | `(doc-manual true)` | also build the `@doc-manual` alias (examples) |
 | `(manual-files <pkg>)` | package dir that receives `manual/files` (examples, images) |
@@ -714,7 +714,7 @@ Only *repairable* references count. A reference into a dependency the site does 
 
 `--local` makes the build viewable offline: the pages reference the site's shared assets by absolute path (`/css/…`, `/img/…`) which 404 on a bare build, so `--local` fetches them from the `--menu` URL's site into the parent of `--out`. Serve that parent with any static server (e.g. `python3 -m http.server`) to see the themed pages locally.
 
-The turn-key command: assemble a whole odoc HTML tree into the themed site from ONE per-project config file (a dune-style S-expression `doc/wodoc`, fully documented in [Configuration](./config.md)), replacing a project's `build.sh` *and* its hand-written navigation (`menu.wiki` / `nav.html` / `leftnav.html` / `template.html`, all gone). It generates the page template and the left navigation (version selector, on-this-page, the config-declared nav), then fills the shared menu, marks the current project/package, resolves sibling references and ships the assets, the version redirect and the `latest` symlink. Without `--src` it builds the odoc HTML itself: `dune build @doc` by default, or (when the config has `(odoc-driver <pkg>)`) `odoc_driver <pkg> --remap` on the *installed* package (the engine ocaml.org uses), needed for a package whose libraries share module names (`(variants …)`) and would collide under `dune build @doc`.
+The turn-key command: assemble a whole odoc HTML tree into the themed site from ONE per-project config file (a dune-style S-expression `doc/wodoc`, fully documented in [Configuration](./config.md)), replacing a project's `build.sh` *and* its hand-written navigation (`menu.wiki` / `nav.html` / `leftnav.html` / `template.html`, all gone). It generates the page template and the left navigation (version selector, on-this-page, the config-declared nav), then fills the shared menu, marks the current project/package, resolves sibling references and ships the assets, the version redirect and the `latest` symlink. Without `--src` it builds the odoc HTML itself: `dune build @doc` by default, or (when the config has `(odoc-driver <pkg> …)`) `odoc_driver <pkg> … --remap` on the *installed* packages (the engine ocaml.org uses), needed for a package whose libraries share module names (`(variants …)`) and would collide under `dune build @doc`.
 
 ### Markdown twins and the llms.txt index (for AIs)
 
@@ -1398,7 +1398,7 @@ type t = {
   landing : string; (* index.html redirect target, e.g. "ocsipersist/index.html" *)
   highlight : string option; (* project highlight.js to ship, if any *)
   profile : string option; (* dune build profile (e.g. "release") *)
-  odoc_driver : string option; (* when set, build the API with odoc_driver <pkg> --remap (the engine ocaml.org uses) instead of dune build @doc: needed for a package whose libraries share module names ((variants …), e.g. eliom.server/eliom.client), which would collide under dune build @doc. *)
+  odoc_driver : string option; (* when set, the packages to document, space-separated, the first being the main one (it holds the manual, and a project with no (packages …) is assembled from its subtree): build the API with odoc_driver <pkg> … --remap (the engine ocaml.org uses) instead of dune build @doc. Needed for a package whose libraries share module names ((variants …), e.g. eliom.server/eliom.client), which would collide under dune build @doc. *)
   doc_manual : bool; (* also build the @doc-manual alias (examples) *)
   manual_files : string option; (* package dir to receive manual/files (examples, images) *)
   siblings : (string * string list) list; (* resolve-refs sibling table *)

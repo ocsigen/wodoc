@@ -71,7 +71,7 @@ type t = {
   landing : string; (* index.html redirect target, e.g. "ocsipersist/index.html" *)
   highlight : string option; (* project highlight.js to ship, if any *)
   profile : string option; (* dune build profile (e.g. "release") *)
-  odoc_driver : string option; (* when set, build the API with odoc_driver <pkg> --remap (the engine ocaml.org uses) instead of dune build @doc: needed for a package whose libraries share module names ((variants …), e.g. eliom.server/eliom.client), which would collide under dune build @doc. *)
+  odoc_driver : string option; (* when set, the packages to document, space-separated, the first being the main one (it holds the manual, and a project with no (packages …) is assembled from its subtree): build the API with odoc_driver <pkg> … --remap (the engine ocaml.org uses) instead of dune build @doc. Needed for a package whose libraries share module names ((variants …), e.g. eliom.server/eliom.client), which would collide under dune build @doc. *)
   doc_manual : bool; (* also build the @doc-manual alias (examples) *)
   manual_files : string option; (* package dir to receive manual/files (examples, images) *)
   siblings : (string * string list) list; (* resolve-refs sibling table *)
