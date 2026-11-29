@@ -76,6 +76,14 @@ let parse_args args =
   in
   go [] [] args
 
+(* [split_pair v] splits the value [v] of an option written [<a>=<b>] on its
+   first [=], or is [None] when [v] has none. *)
+let split_pair v =
+  match String.index_opt v '=' with
+  | None -> None
+  | Some i ->
+      Some (String.sub v 0 i, String.sub v (i + 1) (String.length v - i - 1))
+
 (* [checked_args cmd ~known ~repeatable args]: [parse_args args], failing on
    an option [cmd] does not take, on an option outside [repeatable] given
    twice, on an option given last without its value and on any other leftover
@@ -329,17 +337,14 @@ let () =
                  if k <> "sibling"
                  then None
                  else
-                   match String.index_opt v '=' with
+                   match split_pair v with
                    | None -> None
-                   | Some i ->
-                       let m = String.sub v 0 i in
-                       let segs =
-                         List.filter
-                           (fun s -> s <> "")
-                           (String.split_on_char '/'
-                              (String.sub v (i + 1) (String.length v - i - 1)))
-                       in
-                       Some (m, segs))
+                   | Some (m, path) ->
+                       Some
+                         ( m
+                         , List.filter
+                             (fun s -> s <> "")
+                             (String.split_on_char '/' path) ))
               flags
           in
           Wodoc.Resolve.html ~siblings ~base
@@ -407,11 +412,9 @@ let () =
                  Printf.eprintf "wodoc build: --dep-version %s: %s\n" v why;
                  exit 1
                in
-               match String.index_opt v '=' with
-               | None | Some 0 -> fail "expected <dir>=<version>"
-               | Some i ->
-                   let dir = String.sub v 0 i
-                   and ver = String.sub v (i + 1) (String.length v - i - 1) in
+               match split_pair v with
+               | None | Some ("", _) -> fail "expected <dir>=<version>"
+               | Some (dir, ver) ->
                    if not (List.exists (fun (_, (d, _, _)) -> d = dir) c.hosted)
                    then
                      fail
