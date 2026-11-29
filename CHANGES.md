@@ -135,6 +135,10 @@ Cross-project references:
 - `wodoc build --dep-version <dir>=<version>` makes the links into a hosted
   project go to the docs of that version instead of `latest` (or `dev`), so
   that a manual for an older release links to the APIs of that release.
+- `wodoc requalify-xrefs` is removed. It rewrote the flat module links of a doc
+  built against a release from before a wrapper (`Eliom_content`) into the
+  wrapped paths the current releases deploy (`Eliom/Content`). A manual for such
+  a release now links to that release's docs, with `--dep-version`.
 - Every build now reports the markup that was meant to become a link or an image
   and did not (a dead reference, a wikicréole image the wiki conversion left
   behind) and `wodoc build --strict-refs` makes that a build failure, for a doc
