@@ -314,7 +314,7 @@ A site can host several *independent* projects (each its own `wodoc build`, depl
         (otherproj otherproj root "")
         (bigproj bigproj subdir ""))
 ```
-The layout token is `multilib` (one `<pkg>.<lib>/` subtree per library), `root` (a single package at the version root) or `subdir` (a `<pkg>/` subtree per package, e.g. js\_of\_ocaml, tyxml). Any project can host others this way, with or without `(variants …)`; a page that carries no variant of its own links to the server library of a `multilib` target. See `(hosted …)` in [Configuration](./config.md) and [`wodoc requalify-xrefs`](./commands.md).
+The layout token is `multilib` (one `<pkg>.<lib>/` subtree per library), `root` (a single package at the version root) or `subdir` (a `<pkg>/` subtree per package, e.g. js\_of\_ocaml, tyxml). Any project can host others this way, with or without `(variants …)`; a page that carries no variant of its own links to the server library of a `multilib` target. See `(hosted …)` in [Configuration](./config.md), and `--dep-version` in [`wodoc build`](./commands.md), which makes a manual for an older release link to the docs of that release.
 
 A reference to another project that odoc cannot resolve reaches wodoc without its kind, so a lowercase name is taken for a value: `{!Myproj.Form.param}` links to `#val-param`. In an `.mld` page, tag the kind of the last component to link to a type or an exception instead: `{!Myproj.Form.type-param}`, `{!Myproj.exception-Error}`. wodoc does not see the source of `.mli` doc comments, where that tag is lost.
 
@@ -727,15 +727,6 @@ The twins are **free of wodoc markers**: odoc's Markdown backend passes raw mark
 The links of the twins **lead to the same pages as the HTML**. odoc's Markdown backend has no `--remap`: a reference into another package is a link relative to odoc's own output tree, where each package is a directory, and leads nowhere once the site is deployed. wodoc re-aims it the way it does the HTML: at the twin of a project the site hosts (the `(hosted …)` table, in its `dev` or `latest` docs like the HTML, or the version `--dep-version` gives), else at the package's documentation on ocaml.org, at the version the HTML links to. A link between two packages of the project follows the pages the manual-root layout moves.
 
 Markdown generation is **on by default**, and a project that asks for it **fails the build** when it cannot produce it: the twins and the indexes are published files, and a version directory is deployed wholesale (the doc CI replaces it), so a build that skipped them quietly would delete the twins already online. Disable them per project with `(markdown false)` in the config (see [Configuration](./config.md)), for example for a project whose Markdown output is not yet useful.
-
-### Requalifying cross-project links
-
-```text
-wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..
-```
-A doc built against a release from before a library was *wrapped* names its modules by a FLAT path (`Eliom_content`), but the current release deploys them under its wrapper: `Eliom/Content` for a renamed module, `Eliom/Eliom_react` for one that kept its name. Since that mapping is not uniform, this post-pass over a co-located multi-project `<root>` PROBES each wrapped project's tree: for a flat `<W>_<x>` segment after a `<dir>.<lib>/`, it tries `<W>/<Cap x>` then `<W>/<W>_<x>` and keeps the link whose target exists. `--wrapped <dir>=<Wrapper>` (repeatable) lists the wrapped projects (e.g. `eliom=Eliom`, `ocsigen-toolkit=Ot`).
-
-This is a repair for docs already published. A manual for an older release that keeps its flat names should rather link to the docs of that release, with `wodoc build --dep-version` (see above), where those names still exist.
 
 ### Releasing a stable version
 
@@ -1741,15 +1732,6 @@ val deps :
   string
 ```
 `deps ~hosted ~relroot ~version ~side ~self page` rewrites cross-PROJECT references to a hosted Ocsigen project into relative links: both resolved ocaml.org dep links and `xref-unresolved` spans. `hosted` maps a package to `(dir, layout, wrapper)`; a `Subdir` entry also matches any package extending its key with a `-`/`_` separator (whole-family match). `relroot` is the path from the page to the shared root holding every project; `version dir` is the version directory to link to in the project deployed in `dir` (`"latest"`, `"dev"` so that a development manual documents against development APIs, or the release an older manual describes); `side` is `"server"`/`"client"`/`""` (a sided target with no side falls back to its server library); `self` is the package being documented (its own leftover refs are kept as text). The OCaml port of `resolve-deps.py`. As in [`html`](./#val-html), a `<!--wodoc-ref:KIND-->` sentinel gives the kind of the reference it precedes, hence its anchor (`#type-t` rather than `#val-t`).
-
-```ocaml
-val requalify : 
-  wrapped:(string * string) list ->
-  exists:(string -> bool) ->
-  string ->
-  string
-```
-`requalify ~wrapped ~exists page` rewrites flat cross-project links to a wrapped library's module (e.g. `.../eliom.server/Eliom_content/…`, emitted by `odoc_driver --remap` for a doc built against a release from before the library was wrapped) into the qualified path the target deploys (`.../eliom.server/Eliom/Content/…`). `wrapped` maps a project deploy-dir to its wrapper module (`("eliom","Eliom")`). The flat→qualified mapping is not uniform (renamed vs kept module names), so each candidate is probed with `exists` (the caller resolves the candidate URL against the page's location and stats the target).
 
 ```ocaml
 val ocaml_org_versions : string -> (string * string) list

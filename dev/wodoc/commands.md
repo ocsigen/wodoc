@@ -87,15 +87,6 @@ The links of the twins **lead to the same pages as the HTML**. odoc's Markdown b
 
 Markdown generation is **on by default**, and a project that asks for it **fails the build** when it cannot produce it: the twins and the indexes are published files, and a version directory is deployed wholesale (the doc CI replaces it), so a build that skipped them quietly would delete the twins already online. Disable them per project with `(markdown false)` in the config (see [Configuration](./config.md)), for example for a project whose Markdown output is not yet useful.
 
-### Requalifying cross-project links
-
-```text
-wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..
-```
-A doc built against a release from before a library was *wrapped* names its modules by a FLAT path (`Eliom_content`), but the current release deploys them under its wrapper: `Eliom/Content` for a renamed module, `Eliom/Eliom_react` for one that kept its name. Since that mapping is not uniform, this post-pass over a co-located multi-project `<root>` PROBES each wrapped project's tree: for a flat `<W>_<x>` segment after a `<dir>.<lib>/`, it tries `<W>/<Cap x>` then `<W>/<W>_<x>` and keeps the link whose target exists. `--wrapped <dir>=<Wrapper>` (repeatable) lists the wrapped projects (e.g. `eliom=Eliom`, `ocsigen-toolkit=Ot`).
-
-This is a repair for docs already published. A manual for an older release that keeps its flat names should rather link to the docs of that release, with `wodoc build --dep-version` (see above), where those names still exist.
-
 ### Releasing a stable version
 
 ```text

@@ -219,7 +219,7 @@ A site can host several *independent* projects (each its own `wodoc build`, depl
         (otherproj otherproj root "")
         (bigproj bigproj subdir ""))
 ```
-The layout token is `multilib` (one `<pkg>.<lib>/` subtree per library), `root` (a single package at the version root) or `subdir` (a `<pkg>/` subtree per package, e.g. js\_of\_ocaml, tyxml). Any project can host others this way, with or without `(variants …)`; a page that carries no variant of its own links to the server library of a `multilib` target. See `(hosted …)` in [Configuration](./config.md) and [`wodoc requalify-xrefs`](./commands.md).
+The layout token is `multilib` (one `<pkg>.<lib>/` subtree per library), `root` (a single package at the version root) or `subdir` (a `<pkg>/` subtree per package, e.g. js\_of\_ocaml, tyxml). Any project can host others this way, with or without `(variants …)`; a page that carries no variant of its own links to the server library of a `multilib` target. See `(hosted …)` in [Configuration](./config.md), and `--dep-version` in [`wodoc build`](./commands.md), which makes a manual for an older release link to the docs of that release.
 
 A reference to another project that odoc cannot resolve reaches wodoc without its kind, so a lowercase name is taken for a value: `{!Myproj.Form.param}` links to `#val-param`. In an `.mld` page, tag the kind of the last component to link to a type or an exception instead: `{!Myproj.Form.type-param}`, `{!Myproj.exception-Error}`. wodoc does not see the source of `.mli` doc comments, where that tag is lost.
 
