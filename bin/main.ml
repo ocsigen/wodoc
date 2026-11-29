@@ -76,6 +76,44 @@ let parse_args args =
   in
   go [] [] args
 
+(* [checked_args cmd ~known ~repeatable args]: [parse_args args], failing on
+   an option [cmd] does not take, on an option outside [repeatable] given
+   twice, on an option given last without its value and on any other leftover
+   argument, so that a typo cannot be silently ignored. [--help] and [-h]
+   print the usage. *)
+let checked_args cmd ~known ~repeatable args =
+  if List.mem "--help" args || List.mem "-h" args then usage ();
+  let flags, pos = parse_args args in
+  let fail fmt =
+    Printf.ksprintf
+      (fun m ->
+         Printf.eprintf "wodoc %s: %s\n" cmd m;
+         exit 2)
+      fmt
+  in
+  ignore
+    (List.fold_left
+       (fun seen (k, v) ->
+          if not (List.mem k known)
+          then fail "unknown option --%s" k
+          else if
+            String.starts_with ~prefix:"--" v
+            && List.mem (String.sub v 2 (String.length v - 2)) known
+          then fail "option --%s needs a value" k
+          else if List.mem k seen && not (List.mem k repeatable)
+          then fail "option --%s given twice" k
+          else k :: seen)
+       [] flags);
+  (match pos with
+  | [] -> ()
+  | a :: _ when String.starts_with ~prefix:"--" a ->
+      let k = String.sub a 2 (String.length a - 2) in
+      if List.mem k known
+      then fail "option %s needs a value" a
+      else fail "unknown option %s" a
+  | a :: _ -> fail "unexpected argument %s" a);
+  flags
+
 (* Resolve a blog's [(dir …)] relative to the config file (like dune paths),
    so it is found regardless of the build script's cwd (e.g. the vitrine builds
    the site home from doc/vitrine but reads the blog declared in doc/blog). *)
@@ -324,7 +362,20 @@ let () =
           (fun a -> a <> "--latest" && a <> "--local" && a <> "--strict-refs")
           args
       in
-      let flags, _ = parse_args args in
+      let flags =
+        checked_args "build"
+          ~known:
+            [ "config"
+            ; "out"
+            ; "menu"
+            ; "label"
+            ; "src"
+            ; "md-src"
+            ; "mld-dir"
+            ; "nav"
+            ; "dep-version" ]
+          ~repeatable:["dep-version"] args
+      in
       let req k =
         match List.assoc_opt k flags with Some v -> v | None -> usage ()
       in

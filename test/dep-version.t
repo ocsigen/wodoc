@@ -68,3 +68,27 @@ A pin also applies to a `dev` build, whose other links go to the `dev` docs:
   href="./../../eliom/12.1/server-services.html"
   href="./../../ocsigenserver/dev/Ocsigen_server/index.html"
   href="./../../tyxml/dev/tyxml/index.html"
+
+`wodoc build` rejects an option it does not take and an option given last
+without its value, so that a typo cannot drop a pin silently:
+
+  $ wodoc build --config doc/wodoc --out site/8.0 --label 8.0 \
+  >   --mld-dir doc/manual --nav /dev/null --dep-versions eliom=12.1
+  wodoc build: unknown option --dep-versions
+  [2]
+  $ wodoc build --config doc/wodoc --out site/8.0 --label 8.0 \
+  >   --mld-dir doc/manual --nav /dev/null --dep-version
+  wodoc build: option --dep-version needs a value
+  [2]
+  $ wodoc build --config doc/wodoc --out site/8.0 --out site/9.0 --label 8.0 \
+  >   --mld-dir doc/manual --nav /dev/null
+  wodoc build: option --out given twice
+  [2]
+  $ wodoc build --config doc/wodoc --out site/8.0 extra
+  wodoc build: unexpected argument extra
+  [2]
+  $ wodoc build --help 2>&1 | grep -c 'wodoc build --config'
+  1
+  $ wodoc build --config doc/wodoc --dep-version --out site/8.0
+  wodoc build: option --dep-version needs a value
+  [2]

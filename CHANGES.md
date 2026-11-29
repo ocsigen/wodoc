@@ -33,6 +33,9 @@ Config simplifications (breaking):
   entry vanished from the menu, with no warning. The retired stanzas name their
   replacement. Any config error is now reported with its file name instead of
   as an uncaught exception.
+- Likewise, `wodoc build` rejects an option it does not take, an option given
+  twice (except `--dep-version`), an option without its value and an argument
+  that belongs to no option, where it used to ignore them or keep the last one.
 - A block container a marker opens or closes (`section`, `header`, `nav`, …) is
   taken out of the paragraph odoc wraps the marker in, at either end of it. A
   closing tag left inside ended that paragraph where the browser saw it, leaving
