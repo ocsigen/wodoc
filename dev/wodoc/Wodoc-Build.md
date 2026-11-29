@@ -190,6 +190,7 @@ val run :
   local:bool ->
   set_latest:bool ->
   strict_refs:bool ->
+  dep_pins:(string * string) list ->
   unit
 ```
 ```ocaml

@@ -61,11 +61,13 @@ For the end-to-end picture (home page, prose pages, navigation, theme, multiple 
 ```text
 wodoc build --config <doc/wodoc> --out <dir> [--menu <menu.html|URL>] [--label <v>]
             [--src <odoc _html>] [--latest] [--local] [--mld-dir <d>] [--nav <f>]
-            [--strict-refs]
+            [--strict-refs] [--dep-version <dir>=<version>]..
 ```
 `--menu` is optional: without it, wodoc generates a default top bar. Pass it to use your own shared site menu: a local file *or* an `http(s)` URL (fetched with curl), so a project's CI can point straight at the one canonical copy, with no wrapper script to download it first.
 
 `--strict-refs` fails the build on markup that was meant to become a link or an image and did not: a reference odoc could not resolve and no rewriting pass could repair, or a wikicréole image a wiki conversion left behind (`{{file.png|alt}}`: odoc has no image syntax, so it survives as literal text). Every build reports those; `--strict-refs` is how a doc CI keeps them from shipping.
+
+`--dep-version <dir>=<version>` makes the cross-project links into the `(hosted …)` project deployed in `<dir>` go to its `<version>` docs instead of `latest` (or `dev` for a `dev` build). A manual for an older release passes it for each project, so that it links to the APIs of the release it describes (e.g. the Ocsigen tutorial 8\.0, which documents Eliom 12: `--dep-version eliom=12.1`). Repeat it for several projects.
 
 Only *repairable* references count. A reference into a dependency the site does not host (`Stdlib`, `Ppxlib`) is expected and nothing here can fix it, as is a project's reference to one of its own modules it does not publish, and as is the value or type name a signature odoc could not reach leaves on an API page (`key`, `elt` in an applied `Map.Make`); those are counted apart, on one line. What is reported is a cross-project page reference (a missing entry in `(hosted …)`, or a wrong page name), a page or section of this project that leads nowhere, and a module reference into a project the tables cover. A library's index page is skipped entirely: it repeats each module's synopsis, and odoc resolves the references of a synopsis on the module's own page, not in the copy. A reference written with no label degrades to a bare `<code>`, indistinguishable from inline code, so only the labelled shape can be reported.
 
@@ -81,7 +83,7 @@ Two index files are written at the version root: `llms.txt` (the project name, a
 
 The twins are **free of wodoc markers**: odoc's Markdown backend passes raw markup through verbatim, so the `{%wodoc:%}` directives would otherwise land in them as HTML comments. Markdown has neither containers nor classes, so the presentational ones are dropped; the two that carry content are kept, `img` as a Markdown image and the target of `a` (a link around a whole block) carried over to the block's first heading, or around a one-line block. `wodoc render --markdown <page.md>` applies that pass on its own, for a site that builds its twins by hand.
 
-The links of the twins **lead to the same pages as the HTML**. odoc's Markdown backend has no `--remap`: a reference into another package is a link relative to odoc's own output tree, where each package is a directory, and leads nowhere once the site is deployed. wodoc re-aims it the way it does the HTML: at the twin of a project the site hosts (the `(hosted …)` table, in its `dev` or `latest` docs like the HTML), else at the package's documentation on ocaml.org, at the version the HTML links to. A link between two packages of the project follows the pages the manual-root layout moves.
+The links of the twins **lead to the same pages as the HTML**. odoc's Markdown backend has no `--remap`: a reference into another package is a link relative to odoc's own output tree, where each package is a directory, and leads nowhere once the site is deployed. wodoc re-aims it the way it does the HTML: at the twin of a project the site hosts (the `(hosted …)` table, in its `dev` or `latest` docs like the HTML, or the version `--dep-version` gives), else at the package's documentation on ocaml.org, at the version the HTML links to. A link between two packages of the project follows the pages the manual-root layout moves.
 
 Markdown generation is **on by default**, and a project that asks for it **fails the build** when it cannot produce it: the twins and the indexes are published files, and a version directory is deployed wholesale (the doc CI replaces it), so a build that skipped them quietly would delete the twins already online. Disable them per project with `(markdown false)` in the config (see [Configuration](./config.md)), for example for a project whose Markdown output is not yet useful.
 
@@ -91,6 +93,8 @@ Markdown generation is **on by default**, and a project that asks for it **fails
 wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..
 ```
 A doc built against a release from before a library was *wrapped* names its modules by a FLAT path (`Eliom_content`), but the current release deploys them under its wrapper: `Eliom/Content` for a renamed module, `Eliom/Eliom_react` for one that kept its name. Since that mapping is not uniform, this post-pass over a co-located multi-project `<root>` PROBES each wrapped project's tree: for a flat `<W>_<x>` segment after a `<dir>.<lib>/`, it tries `<W>/<Cap x>` then `<W>/<W>_<x>` and keeps the link whose target exists. `--wrapped <dir>=<Wrapper>` (repeatable) lists the wrapped projects (e.g. `eliom=Eliom`, `ocsigen-toolkit=Ot`).
+
+This is a repair for docs already published. A manual for an older release that keeps its flat names should rather link to the docs of that release, with `wodoc build --dep-version` (see above), where those names still exist.
 
 ### Releasing a stable version
 
