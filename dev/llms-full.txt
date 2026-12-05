@@ -1691,7 +1691,7 @@ val html :
   string ->
   string
 ```
-`html ~siblings ~base page` rewrites every sibling reference in `page` (both `xref-unresolved` spans and bare `<code>` qualified names), outside `<pre>` blocks, and returns the new HTML. A `<!--wodoc-ref:KIND-->` sentinel right before a reference gives its kind, which odoc does not render for an unresolved one.
+`html ~siblings ~base page` rewrites every sibling reference in `page` (both `xref-unresolved` spans and bare `<code>` qualified names), outside `<pre>` blocks, and returns the new HTML. A `<!--wodoc-ref:KIND-->` sentinel right before a reference gives its kind, which odoc does not render for an unresolved one. Without a sentinel, a last component that does not start with an uppercase letter is taken for a type in an unresolved path in code (a dotted path in a span with no `title`, as odoc renders it there), and for a value elsewhere.
 
 ```ocaml
 type layout = 
@@ -1731,7 +1731,7 @@ val deps :
   string ->
   string
 ```
-`deps ~hosted ~relroot ~version ~side ~self page` rewrites cross-PROJECT references to a hosted Ocsigen project into relative links: both resolved ocaml.org dep links and `xref-unresolved` spans. `hosted` maps a package to `(dir, layout, wrapper)`; a `Subdir` entry also matches any package extending its key with a `-`/`_` separator (whole-family match). `relroot` is the path from the page to the shared root holding every project; `version dir` is the version directory to link to in the project deployed in `dir` (`"latest"`, `"dev"` so that a development manual documents against development APIs, or the release an older manual describes); `side` is `"server"`/`"client"`/`""` (a sided target with no side falls back to its server library); `self` is the package being documented (its own leftover refs are kept as text). The OCaml port of `resolve-deps.py`. As in [`html`](./#val-html), a `<!--wodoc-ref:KIND-->` sentinel gives the kind of the reference it precedes, hence its anchor (`#type-t` rather than `#val-t`).
+`deps ~hosted ~relroot ~version ~side ~self page` rewrites cross-PROJECT references to a hosted Ocsigen project into relative links: both resolved ocaml.org dep links and `xref-unresolved` spans. `hosted` maps a package to `(dir, layout, wrapper)`; a `Subdir` entry also matches any package extending its key with a `-`/`_` separator (whole-family match). `relroot` is the path from the page to the shared root holding every project; `version dir` is the version directory to link to in the project deployed in `dir` (`"latest"`, `"dev"` so that a development manual documents against development APIs, or the release an older manual describes); `side` is `"server"`/`"client"`/`""` (a sided target with no side falls back to its server library); `self` is the package being documented (its own leftover refs are kept as text). The OCaml port of `resolve-deps.py`. As in [`html`](./#val-html), a `<!--wodoc-ref:KIND-->` sentinel gives the kind of the reference it precedes, hence its anchor (`#type-t` rather than `#val-t`), and an unresolved path in code links a lowercase last component as a type.
 
 ```ocaml
 val ocaml_org_versions : string -> (string * string) list
