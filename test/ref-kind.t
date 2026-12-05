@@ -99,3 +99,39 @@ span (it had a label) or as bare code (it had none):
   <a href="../lwt_react/Lwt_react/S/index.html#type-t">t</a>
   <a href="../lwt_react/Lwt_react/S/index.html#type-u"><code>Lwt_react.S.u</code></a>
   <a href="../lwt_react/Lwt_react/S/index.html#val-v"><code>Lwt_react.S.v</code></a>
+
+A path odoc could not resolve in code (a type expression, the right-hand side
+of a type definition) renders as a span without a title: only its unresolved
+head, the rest following as text, or the whole path when odoc hid it. Its
+lowercase last component names a type, not a value. A labelled reference in
+prose has a title, and keeps the guess for a value:
+
+  $ cat > sig.html <<'EOF'
+  > <code><span class="keyword">val</span> return : 'a -&gt; 'a <span class="xref-unresolved">Lwt</span>.t</code>
+  > <code>?sitedata:<span class="xref-unresolved">Eliom.Common.sitedata</span> -&gt; unit</code>
+  > <code><span class="keyword">module</span> I : <span class="xref-unresolved">Lwt</span>.Infix</code>
+  > <code><span class="xref-unresolved">Lwt</span>._t</code>
+  > <p>See <span class="xref-unresolved" title="Lwt.bind">bind</span>.</p>
+  > <p>See <span class="xref-unresolved" title="Lwt._bar">bar</span>.</p>
+  > EOF
+  $ wodoc resolve-refs --relroot ../.. --self tuto \
+  >   --hosted eliom=eliom:multilib:Eliom --hosted lwt=lwt:subdir: sig.html
+  $ cat sig.html
+  <code><span class="keyword">val</span> return : 'a -&gt; 'a <a href="../../lwt/latest/lwt/Lwt/index.html#type-t">Lwt.t</a></code>
+  <code>?sitedata:<a href="../../eliom/latest/eliom.server/Eliom/Common/index.html#type-sitedata">Eliom.Common.sitedata</a> -&gt; unit</code>
+  <code><span class="keyword">module</span> I : <a href="../../lwt/latest/lwt/Lwt/Infix/index.html">Lwt.Infix</a></code>
+  <code><a href="../../lwt/latest/lwt/Lwt/index.html#type-_t">Lwt._t</a></code>
+  <p>See <a href="../../lwt/latest/lwt/Lwt/index.html#val-bind">bind</a>.</p>
+  <p>See <a href="../../lwt/latest/lwt/Lwt/index.html#val-_bar">bar</a>.</p>
+
+Likewise for a sibling package:
+
+  $ cat > sigsib.html <<'EOF'
+  > <code>'a <span class="xref-unresolved">Lwt_react</span>.S.t</code>
+  > <p><span class="xref-unresolved" title="Lwt_react.S.map_s">map</span></p>
+  > EOF
+  $ wodoc resolve-refs --base .. --sibling Lwt_react=lwt_react/Lwt_react \
+  >   sigsib.html
+  $ cat sigsib.html
+  <code>'a <a href="../lwt_react/Lwt_react/S/index.html#type-t">Lwt_react.S.t</a></code>
+  <p><a href="../lwt_react/Lwt_react/S/index.html#val-map_s">map</a></p>

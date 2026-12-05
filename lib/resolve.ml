@@ -82,7 +82,9 @@ let global_sub re f s =
    [rest] below a root module, for a reference of kind [kind] ("" if unknown):
    a value, a type or an exception is a member of its parent module's page,
    anchored after its kind; anything else is a module, a directory of its own.
-   Without a kind, a lowercase last component is taken for a value. *)
+   Without a kind (a reference in prose whose source did not name it), a last
+   component that does not start with an uppercase letter is taken for a
+   value. *)
 let member_anchor kind rest =
   match List.rev rest with
   | [] -> [], ""
@@ -92,7 +94,7 @@ let member_anchor kind rest =
       | "val" | "method" -> member "val"
       | "type" -> member "type"
       | "exception" -> member "exception"
-      | "" when String.length last > 0 && is_lower last.[0] -> member "val"
+      | "" when last <> "" && not (is_upper last.[0]) -> member "val"
       | _ -> rest, "")
 
 (* [link_for siblings base raw] is the relative URL for a qualified name rooted
@@ -135,6 +137,30 @@ let span_re =
    ^ "<span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?>\\([^<]*\\)</span>\\(\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*\\)"
     )
 
+(* The kind of [raw], a path odoc could not resolve in code. odoc gives a
+   [title] to the span of an unresolved reference with a label (one without a
+   label renders as bare [<code>]), and none to an unresolved path in a
+   signature or a type expression, where a lowercase last component never names
+   a value: it is a type, or more rarely a class, a class type or a lowercase
+   module type, whose page or anchor [#type-] misses (it lands on the parent
+   module's page). A type name may start with ['_']. Text that is not an OCaml
+   path (such as the default alt text [./foo.png] of an unresolved media
+   element, also without a title) gets no kind. *)
+let path_kind raw =
+  let path_char c =
+    is_lower c || is_upper c
+    || (c >= '0' && c <= '9')
+    || String.contains "_'." c
+  in
+  let last =
+    match String.rindex_opt raw '.' with
+    | Some i -> String.sub raw (i + 1) (String.length raw - i - 1)
+    | None -> raw
+  in
+  if String.for_all path_char raw && last <> "" && not (is_upper last.[0])
+  then "type"
+  else ""
+
 (* The kind, the reference and the label of the [span_re] match on [whole]. *)
 let span_parts whole =
   let mark = try Str.matched_group 2 whole with Not_found -> "" in
@@ -143,6 +169,7 @@ let span_parts whole =
   let trailing = Str.matched_group 6 whole in
   let label = visible ^ trailing in
   let raw = String.trim (if title <> "" then title else label) in
+  let mark = if mark = "" && title = "" then path_kind raw else mark in
   with_kind mark raw, label
 
 let fix_spans siblings base s =
