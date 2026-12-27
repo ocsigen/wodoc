@@ -625,8 +625,14 @@ let markdown ~hosted ~versions ~version ~own ~deployed ~base ~src ~out page =
             else base ^ "/" ^ dst ^ anchor
           else
             let dirs, file = split_last r rest in
-            foreign_link ~hosted ~versions ~version ~relroot:(base ^ "/../..")
-              pkg dirs file anchor
+            if Filename.check_suffix file ".md"
+            then
+              foreign_link ~hosted ~versions ~version ~relroot:(base ^ "/../..")
+                pkg dirs file anchor
+            else
+              (* odoc links to pages as [.md]: this is a file of the site,
+                 outside the package's directory *)
+              target
       | _ -> target
   in
   let relink_line l =
