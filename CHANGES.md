@@ -53,9 +53,10 @@ Config simplifications (breaking):
   passes raw markup through verbatim, so every directive reached the twin as an
   HTML comment: the site's own `index.md` held 100 of them and the tutorial's
   `basics.md` 134, which defeats the point of a readable twin. The
-  presentational directives are dropped; `img` becomes a Markdown image and the
-  target of `a` is carried over to its block's first heading (or around a
-  one-line block), so no image or link is lost. `wodoc render --markdown`
+  presentational directives are dropped; `img` becomes a Markdown image,
+  `iframe` a link to the page it shows, and the target of `a` is carried over to
+  its block's first heading (or around a one-line block), so no image or link is
+  lost. `wodoc render --markdown`
   applies the pass for a site that builds its twins by hand.
 - The Markdown twins and the `llms.txt`/`llms-full.txt` indexes are now required:
   a build that cannot produce them fails, where it used to warn and carry on.
@@ -89,6 +90,11 @@ Config simplifications (breaking):
   (`(landing index.html)`). The root `index.html` of its tree was taken for
   odoc's package list and skipped, and the version root redirect that replaced
   it pointed at itself: a redirect loop on the home page.
+
+Directives:
+
+- `{%wodoc:iframe src=… title=…%}` shows another page inside a page, such as a
+  live demo published with the documentation. Stock odoc drops it.
 
 Navigation:
 

@@ -18,6 +18,8 @@
       it applies to), so it targets the following element rather than being
       absorbed into a paragraph;
     - [img src=... class=... alt=...] emits a self-contained [<img>];
+    - [iframe src=... title=... class=...] emits an [<iframe>] showing another
+      page;
     - [ref KIND], put by {!Preprocess} before a reference, becomes the
       [<!--wodoc-ref:KIND-->] sentinel that {!Resolve} reads. Dropped from
       Markdown.
@@ -39,7 +41,7 @@ val markdown : string -> string
 
     odoc's Markdown backend passes raw markup through verbatim, so the twins
     reach us carrying the same markers as the HTML. Markdown has neither
-    containers nor classes, so the presentation directives are dropped; the two
+    containers nor classes, so the presentation directives are dropped; those
     that carry content are kept instead of lost: [img] becomes a Markdown image,
-    and the target of [a] (a link around a whole block) is carried over to the
-    block's first heading. *)
+    [iframe] a link to the page it shows, and the target of [a] (a link around a
+    whole block) is carried over to the block's first heading. *)

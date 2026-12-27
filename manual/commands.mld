@@ -189,9 +189,10 @@ root [/llms.txt] (built by the vitrine) links each project's [llms.txt] in turn.
 The twins are {b free of wodoc markers}: odoc's Markdown backend passes raw markup
 through verbatim, so the [{%wodoc:%}] directives would otherwise land in them as
 HTML comments. Markdown has neither containers nor classes, so the presentational
-ones are dropped; the two that carry content are kept, [img] as a Markdown image
-and the target of [a] (a link around a whole block) carried over to the block's
-first heading, or around a one-line block. [wodoc render --markdown <page.md>]
+ones are dropped; those that carry content are kept: [img] as a Markdown image,
+[iframe] as a link to the page it shows, and the target of [a] (a link around a
+whole block) carried over to the block's first heading, or around a one-line
+block. [wodoc render --markdown <page.md>]
 applies that pass on its own, for a site that builds its twins by hand.
 
 The links of the twins {b lead to the same pages as the HTML}. odoc's Markdown
