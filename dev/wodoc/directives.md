@@ -8,6 +8,7 @@ Every wodoc extension is written as a raw-markup target, `{%wodoc:DIRECTIVE%}`. 
 | `@ key=val …` | add attributes to the **next element** (the `@@` equivalent; `class` is merged) |
 | `@ S0 \| S1 \| S2 …` | add attributes at successive nesting levels (see below) |
 | `img src=… class=… alt=…` | a self-contained `<img>` |
+| `iframe src=… title=… class=…` | another page shown inside this one, such as a live demo |
 | `blog-latest` | expand into the blog's "latest posts" list (see [Adding a blog](./blog.md)) |
 **Several classes**, HTML-style, are written space-separated inside quotes: `{%wodoc:@ class="card big shadow"%}`. The quotes are required: without them the space ends the value, so `class=card big shadow` would keep only `card`. The classes are merged with any class odoc already put on the element (e.g. `{%wodoc:@ class="pricing wide"%}` on a table yields `class="odoc-table pricing wide"`).
 
@@ -60,3 +61,18 @@ A section may start with a **1-based index** to select the *N*th sibling at that
 ## Images
 
 `{%wodoc:img src=… class=… alt=…%}` emits a self-contained `<img>`. Use it only for **chrome** (logos, decorative images that need not appear on ocaml.org). For **content** images that must survive on ocaml.org, use native odoc `{image:url}` and, if you need a class, wrap it with `{%wodoc:@ …%}`; see [Authoring](./authoring.md).
+
+## Embedded pages
+
+`{%wodoc:iframe src=… title=… class=…%}` shows another page inside this one, for example a live demo:
+
+```text
+{%wodoc:iframe src="demo/index.html#popup" title="Live demo of popups" width=375 height=400 loading=lazy%}
+
+{{:https://example.org/myproj/latest/demo/index.html#popup}Open the demo in its own page}
+```
+- Write the whole directive on one line.
+- Every attribute is copied to the `<iframe>` and needs a value: write `allowfullscreen=""`, since an attribute without one is dropped.
+- `title` tells screen readers what the frame holds. It is also the text of the link that stands for the frame in the page's Markdown twin.
+- A relative `src` starts from the deployed page. Publish the embedded page with the documentation, for example with `(static-copy …)` (see [Configuration](./config.md)), so that each version keeps its own.
+- The frame is absent on ocaml.org. Keep a native link next to it, as above, so that readers there can reach the page.

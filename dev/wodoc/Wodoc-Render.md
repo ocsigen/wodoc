@@ -9,6 +9,7 @@ Supported directives (the content after `wodoc:`):
 - `div class=...` / `a class=... href=...` / `span class=...` open a container, paired with `end` which closes the most recent one;
 - `\@ S0 | S1 | S2` adds attributes at successive nesting levels: section `Si` is applied to the element reached by descending `i` times into the first child element, starting at the next element. This is the `\@\@` equivalent and mirrors html\_of\_wiki's `\@\@a\@b\@c\@\@` (e.g. table / row / cell). A `class` is merged with any existing one; an empty section styles nothing but still descends. A single section (`\@ class=...`) targets the next element. The marker must stand alone (a blank line before the element it applies to), so it targets the following element rather than being absorbed into a paragraph;
 - `img src=... class=... alt=...` emits a self-contained `<img>`;
+- `iframe src=... title=... class=...` emits an `<iframe>` showing another page;
 - `ref KIND`, put by [`Preprocess`](./Wodoc-Preprocess.md) before a reference, becomes the `<!--wodoc-ref:KIND-->` sentinel that [`Resolve`](./Wodoc-Resolve.md) reads. Dropped from Markdown.
 The directive set is intentionally small and generic; project-specific widgets (menus, switches…) belong to the assembly layer, not here.
 
@@ -24,4 +25,4 @@ val markdown : string -> string
 ```
 `markdown s` removes the wodoc markers from odoc's Markdown output `s`.
 
-odoc's Markdown backend passes raw markup through verbatim, so the twins reach us carrying the same markers as the HTML. Markdown has neither containers nor classes, so the presentation directives are dropped; the two that carry content are kept instead of lost: `img` becomes a Markdown image, and the target of `a` (a link around a whole block) is carried over to the block's first heading.
+odoc's Markdown backend passes raw markup through verbatim, so the twins reach us carrying the same markers as the HTML. Markdown has neither containers nor classes, so the presentation directives are dropped; those that carry content are kept instead of lost: `img` becomes a Markdown image, `iframe` a link to the page it shows, and the target of `a` (a link around a whole block) is carried over to the block's first heading.

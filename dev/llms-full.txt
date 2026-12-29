@@ -356,6 +356,7 @@ Every wodoc extension is written as a raw-markup target, `{%wodoc:DIRECTIVE%}`. 
 | `@ key=val …` | add attributes to the **next element** (the `@@` equivalent; `class` is merged) |
 | `@ S0 \| S1 \| S2 …` | add attributes at successive nesting levels (see below) |
 | `img src=… class=… alt=…` | a self-contained `<img>` |
+| `iframe src=… title=… class=…` | another page shown inside this one, such as a live demo |
 | `blog-latest` | expand into the blog's "latest posts" list (see [Adding a blog](./blog.md)) |
 **Several classes**, HTML-style, are written space-separated inside quotes: `{%wodoc:@ class="card big shadow"%}`. The quotes are required: without them the space ends the value, so `class=card big shadow` would keep only `card`. The classes are merged with any class odoc already put on the element (e.g. `{%wodoc:@ class="pricing wide"%}` on a table yields `class="odoc-table pricing wide"`).
 
@@ -408,6 +409,21 @@ A section may start with a **1-based index** to select the *N*th sibling at that
 ## Images
 
 `{%wodoc:img src=… class=… alt=…%}` emits a self-contained `<img>`. Use it only for **chrome** (logos, decorative images that need not appear on ocaml.org). For **content** images that must survive on ocaml.org, use native odoc `{image:url}` and, if you need a class, wrap it with `{%wodoc:@ …%}`; see [Authoring](./authoring.md).
+
+## Embedded pages
+
+`{%wodoc:iframe src=… title=… class=…%}` shows another page inside this one, for example a live demo:
+
+```text
+{%wodoc:iframe src="demo/index.html#popup" title="Live demo of popups" width=375 height=400 loading=lazy%}
+
+{{:https://example.org/myproj/latest/demo/index.html#popup}Open the demo in its own page}
+```
+- Write the whole directive on one line.
+- Every attribute is copied to the `<iframe>` and needs a value: write `allowfullscreen=""`, since an attribute without one is dropped.
+- `title` tells screen readers what the frame holds. It is also the text of the link that stands for the frame in the page's Markdown twin.
+- A relative `src` starts from the deployed page. Publish the embedded page with the documentation, for example with `(static-copy …)` (see [Configuration](./config.md)), so that each version keeps its own.
+- The frame is absent on ocaml.org. Keep a native link next to it, as above, so that readers there can reach the page.
 
 
 ---
@@ -722,7 +738,7 @@ Alongside the themed HTML, `wodoc build` emits a **Markdown twin** of every page
 
 Two index files are written at the version root: `llms.txt` (the project name, a one-line summary, then a Manual and an API section linking every page) and `llms-full.txt` (all pages concatenated, for single-shot ingestion). odoc's package list is left out, like its HTML page. The name is the `(title …)` label and the summary the first paragraph of the landing page, unless the config's `(llms …)` stanza gives others (see [Configuration](./config.md)). The site's root `/llms.txt` (built by the vitrine) links each project's `llms.txt` in turn.
 
-The twins are **free of wodoc markers**: odoc's Markdown backend passes raw markup through verbatim, so the `{%wodoc:%}` directives would otherwise land in them as HTML comments. Markdown has neither containers nor classes, so the presentational ones are dropped; the two that carry content are kept, `img` as a Markdown image and the target of `a` (a link around a whole block) carried over to the block's first heading, or around a one-line block. `wodoc render --markdown <page.md>` applies that pass on its own, for a site that builds its twins by hand.
+The twins are **free of wodoc markers**: odoc's Markdown backend passes raw markup through verbatim, so the `{%wodoc:%}` directives would otherwise land in them as HTML comments. Markdown has neither containers nor classes, so the presentational ones are dropped; those that carry content are kept: `img` as a Markdown image, `iframe` as a link to the page it shows, and the target of `a` (a link around a whole block) carried over to the block's first heading, or around a one-line block. `wodoc render --markdown <page.md>` applies that pass on its own, for a site that builds its twins by hand.
 
 The links of the twins **lead to the same pages as the HTML**. odoc's Markdown backend has no `--remap`: a reference into another package is a link relative to odoc's own output tree, where each package is a directory, and leads nowhere once the site is deployed. wodoc re-aims it the way it does the HTML: at the twin of a project the site hosts (the `(hosted …)` table, in its `dev` or `latest` docs like the HTML, or the version `--dep-version` gives), else at the package's documentation on ocaml.org, at the version the HTML links to. A link between two packages of the project follows the pages the manual-root layout moves.
 
@@ -1643,6 +1659,7 @@ Supported directives (the content after `wodoc:`):
 - `div class=...` / `a class=... href=...` / `span class=...` open a container, paired with `end` which closes the most recent one;
 - `\@ S0 | S1 | S2` adds attributes at successive nesting levels: section `Si` is applied to the element reached by descending `i` times into the first child element, starting at the next element. This is the `\@\@` equivalent and mirrors html\_of\_wiki's `\@\@a\@b\@c\@\@` (e.g. table / row / cell). A `class` is merged with any existing one; an empty section styles nothing but still descends. A single section (`\@ class=...`) targets the next element. The marker must stand alone (a blank line before the element it applies to), so it targets the following element rather than being absorbed into a paragraph;
 - `img src=... class=... alt=...` emits a self-contained `<img>`;
+- `iframe src=... title=... class=...` emits an `<iframe>` showing another page;
 - `ref KIND`, put by [`Preprocess`](./Wodoc-Preprocess.md) before a reference, becomes the `<!--wodoc-ref:KIND-->` sentinel that [`Resolve`](./Wodoc-Resolve.md) reads. Dropped from Markdown.
 The directive set is intentionally small and generic; project-specific widgets (menus, switches…) belong to the assembly layer, not here.
 
@@ -1658,7 +1675,7 @@ val markdown : string -> string
 ```
 `markdown s` removes the wodoc markers from odoc's Markdown output `s`.
 
-odoc's Markdown backend passes raw markup through verbatim, so the twins reach us carrying the same markers as the HTML. Markdown has neither containers nor classes, so the presentation directives are dropped; the two that carry content are kept instead of lost: `img` becomes a Markdown image, and the target of `a` (a link around a whole block) is carried over to the block's first heading.
+odoc's Markdown backend passes raw markup through verbatim, so the twins reach us carrying the same markers as the HTML. Markdown has neither containers nor classes, so the presentation directives are dropped; those that carry content are kept instead of lost: `img` becomes a Markdown image, `iframe` a link to the page it shows, and the target of `a` (a link around a whole block) is carried over to the block's first heading.
 
 
 ---
@@ -1753,7 +1770,7 @@ val markdown :
 ```
 `markdown ~hosted ~versions ~version ~own ~deployed ~base ~src ~out page` rewrites the links of the Markdown twin `page` that cross a package boundary. odoc's Markdown backend has no remap: such a link is relative to odoc's output tree, where each package is a directory, and leads nowhere once deployed. `src` is the page's path in that tree (`<pkg>/…`), `out` its deployed path under the version root, and `base` the relative path from it to that root.
 
-A link into one of the `own` packages (those this build documents) is re-aimed at where `deployed` (a path in odoc's tree to its deployed path) puts the target, when it does not reach it already. A link into another package goes, as [`deps`](./#val-deps) does in the HTML, to the deployed page of a `hosted` project, in the directory `version d`, `d` being the directory the project deploys in (here its Markdown twin), else to the package's documentation on ocaml.org, at the version given by `versions` (`"latest"` when absent). Links in fenced code blocks, absolute links and anchors are left alone.
+A link into one of the `own` packages (those this build documents) is re-aimed at where `deployed` (a path in odoc's tree to its deployed path) puts the target, when it does not reach it already. A link into another package goes, as [`deps`](./#val-deps) does in the HTML, to the deployed page of a `hosted` project, in the directory `version d`, `d` being the directory the project deploys in (here its Markdown twin), else to the package's documentation on ocaml.org, at the version given by `versions` (`"latest"` when absent). Links in fenced code blocks, absolute links and anchors are left alone, and so is a link out of the package to anything but a `.md` page: a file published with the site.
 
 
 ---
