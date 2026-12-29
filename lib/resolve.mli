@@ -133,4 +133,5 @@ val markdown :
     the project deploys in (here its Markdown twin),
     else to the package's documentation on ocaml.org, at the version given by
     [versions] (["latest"] when absent). Links in fenced code blocks, absolute
-    links and anchors are left alone. *)
+    links and anchors are left alone, and so is a link out of the package to
+    anything but a [.md] page: a file published with the site. *)

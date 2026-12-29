@@ -103,3 +103,14 @@ A balanced inline element stays inside its paragraph:
   > XEOF
   $ wodoc render inline.html
   <p>See <a href="x.html">the page</a> for more.</p>
+
+An iframe shows another page. It has an explicit closing tag, without which the
+browser would take the rest of the page for its content:
+
+  $ cat > iframe.html <<'XEOF'
+  > <!--wodoc:iframe src="../demo/index.html#popup" title="Popup demo" height=300 loading=lazy-->
+  > <p>After.</p>
+  > XEOF
+  $ wodoc render iframe.html
+  <iframe src="../demo/index.html#popup" title="Popup demo" height="300" loading="lazy"></iframe>
+  <p>After.</p>

@@ -119,6 +119,11 @@ let emit_tags s =
             | "img" ->
                 Buffer.add_string out
                   (Printf.sprintf "<img%s/>" (attrs_of rest))
+            | "iframe" ->
+                (* never self-closing: a browser reads what follows [<iframe/>]
+                   as its content *)
+                Buffer.add_string out
+                  (Printf.sprintf "<iframe%s></iframe>" (attrs_of rest))
             | "@" ->
                 Buffer.add_string out
                   (Printf.sprintf "<!--wodoc-attr:%s-->" rest)
@@ -543,12 +548,33 @@ let tidy_blanks s =
   (* a page that opened or closed on markers would start or end on blank lines *)
   String.trim (Buffer.contents out) ^ "\n"
 
+let marker_re = Str.regexp "<!--wodoc:[^>]*-->"
+
+(* The indentation of the line that holds the marker [s.[start] .. s.[stop - 1]],
+   when that line holds nothing but markers. *)
+let indent_if_alone s ~start ~stop =
+  let bol =
+    match String.rindex_from_opt s (start - 1) '\n' with
+    | Some i -> i + 1
+    | None -> 0
+  in
+  let eol =
+    Option.value ~default:(String.length s) (String.index_from_opt s stop '\n')
+  in
+  let line = String.sub s bol (eol - bol) in
+  if String.trim (Str.global_replace marker_re "" line) = ""
+  then
+    let rec width i = if line.[i] = ' ' then width (i + 1) else i in
+    Some (String.sub line 0 (width 0))
+  else None
+
 (* The Markdown twin of a page reaches us with the very same markers: odoc's
    Markdown backend passes raw markup through verbatim. Markdown has no
    containers and no classes, so presentation markers are simply dropped. The
-   two directives that carry content rather than presentation are kept: [img]
-   becomes a Markdown image, and [a] has its target carried over to its block's
-   first heading (Markdown cannot wrap a block in a link either).
+   directives that carry content rather than presentation are kept: [img]
+   becomes a Markdown image, [iframe] a link to the page it shows, and [a] has
+   its target carried over to its block's first heading (Markdown cannot wrap a
+   block in a link either).
 
    Left in, they made the twins unreadable, which defeats their purpose: the
    site's own index.md carried 100 of them and the tutorial's basics.md 134. *)
@@ -597,6 +623,24 @@ let markdown s =
                       Option.value ~default:"" (List.assoc_opt "alt" attrs)
                     in
                     Buffer.add_string out (Printf.sprintf "![%s](%s)" alt src)
+                | None -> ())
+            | "iframe" -> (
+                let attrs = parse_attrs rest in
+                match List.assoc_opt "src" attrs with
+                | Some src ->
+                    let title =
+                      Option.value ~default:src (List.assoc_opt "title" attrs)
+                    in
+                    let link = Printf.sprintf "[%s](%s)" title src in
+                    (* odoc leaves no blank line around raw markup: a frame
+                       between two blocks would join the text of one of them *)
+                    Buffer.add_string out
+                      (match
+                         indent_if_alone s ~start
+                           ~stop:(cend + String.length mclose)
+                       with
+                      | Some indent -> Printf.sprintf "\n%s%s\n" indent link
+                      | None -> link)
                 | None -> ())
             | _ -> ());
             i := cend + String.length mclose)

@@ -113,6 +113,7 @@ restriction).
 | `@ key=val …` | add attributes to the next element (the `@@` equivalent; `class` is merged) |
 | `@ S0 \| S1 \| S2 …` | add attributes at successive nesting levels, each section optionally prefixed by a sibling index (see below) |
 | `img src=… class=… alt=…` | a self-contained `<img>` |
+| `iframe src=… title=… class=…` | another page shown inside this one, such as a live demo |
 
 **Several classes**, HTML-style, are written space-separated inside quotes:
 `{%wodoc:@ class="card big shadow"%}`. The quotes are required: without them the
