@@ -824,6 +824,24 @@ Helpers for a blog (the `(blog …)` stanza, see [config](./config.md)) built th
 
 All three read post metadata via [`Wodoc.Blog`](./Wodoc-Blog.md).
 
+## `wodoc sitemap`
+
+```text
+wodoc sitemap --base <URL> --listing <url-path>=<file>.. [--min-size <bytes>]
+```
+Prints a [sitemap](https://www.sitemaps.org/protocol.html) of a site made of several repositories, such as ocsigen.org, where each project publishes its docs from its own `gh-pages` branch. It reads listings of files rather than the files, so that the repositories need not be downloaded.
+
+Each `--listing` gives the URL path a listing is served at (`eliom/latest`, or nothing for the site root) and a file, which can be a pipe such as `/dev/stdin`. The file has one line per file, `<size><TAB><path>`, the path relative to that URL path. The listing of a local branch comes from `git ls-tree -r --format='%(objectsize)%x09%(path)' <tree>`: a path that git puts in double quotes (for its unusual bytes) is unquoted, and a submodule, which git lists with `-` as its size, is skipped. The listing of a remote branch comes, without cloning it, from the GitHub trees API, which truncates a tree too large for one answer (the `error` below stops on it). The API gives the paths as they are, so a path that really starts with a double quote is read as git quoting, and most likely rejected:
+
+```sh
+gh api 'repos/ocsigen/eliom/git/trees/gh-pages:13.0?recursive=1' \
+  --jq 'if .truncated then error("truncated tree") else
+         .tree[] | select(.type == "blob") | "\(.size)\t\(.path)" end'
+```
+The sitemap lists every HTML file other than a `404.html`, with an `index.html` given as its directory, under `--base`: the `http://` or `https://` URL of the site root, such as `https://ocsigen.org`, with no query or fragment. The HTML files under `--min-size` bytes, 1024 by default, are left out: they are the redirection stubs of renamed pages, and a wodoc page is always larger.
+
+A listing with no page gets a warning, as it is most likely one that failed to be written. The command fails if a listing has a malformed line, or if the sitemap would list no page, more than the 50,000 a sitemap may list, or a URL longer than the 2048 bytes a sitemap allows.
+
 ## Putting it together
 
 The turn-key way is a single `wodoc build` per version, configured by `doc/wodoc`. Under the hood that chains `preprocess | odoc | assemble` per page (with `nav`/`resolve-refs` for the left navigation and cross-package links), using `convert` once up front to bring a legacy wiki manual over to `.mld`. This very site is built that way; see [`doc/wodoc`](https://github.com/ocsigen/wodoc/blob/master/doc/wodoc) (the config) in the repository, and the shared site menu served at [`/doc/menu.html`](https://ocsigen.org/doc/menu.html) (one canonical copy reused by every Ocsigen project), for a complete, working example.
@@ -942,6 +960,7 @@ wodoc is both a command-line tool and an OCaml library. The library exposes one 
 [`Wodoc.Build`](./Wodoc-Build.md)
 [`Wodoc.Blog`](./Wodoc-Blog.md)
 [`Wodoc.Llms`](./Wodoc-Llms.md) Generate the LLM-friendly index files for a built project doc, from the Markdown twin tree that Wodoc.Build produces in the output directory.
+[`Wodoc.Sitemap`](./Wodoc-Sitemap.md) A sitemap (sitemaps.org protocol) of the pages of a published site, built from listings of its files with their sizes, so that no page needs to be read: the site can be made of several repositories, listed without being downloaded.
 [`Wodoc.Theme`](./Wodoc-Theme.md) Built-in default assets shipped by wodoc build, so it produces a styled, self-contained site with no theme setup. Each is overridable: the stylesheet via the (css …) config stanza, the top menu via --menu.
 
 ## Where to start
@@ -956,6 +975,7 @@ wodoc is both a command-line tool and an OCaml library. The library exposes one 
 - [`Wodoc.Build`](./Wodoc-Build.md): the turn-key `wodoc build`: assemble a whole site from it.
 - [`Wodoc.Blog`](./Wodoc-Blog.md): the ultra-simple blog: dated `.mld` posts, a generated nav section and a "latest posts" landing fragment.
 - [`Wodoc.Llms`](./Wodoc-Llms.md): generate the `llms.txt` / `llms-full.txt` index from the Markdown twin tree (the LLM-friendly view of a built site).
+- [`Wodoc.Sitemap`](./Wodoc-Sitemap.md): the sitemap of a site made of several repositories, from listings of their files.
 - [`Wodoc.Theme`](./Wodoc-Theme.md): the built-in default assets (theme stylesheet, top bar) shipped when a project configures none.
 
 
@@ -1810,6 +1830,58 @@ val field_atoms : string -> t list -> string list
 
 ---
 
+# Module `Wodoc.Sitemap`
+
+A sitemap (sitemaps.org protocol) of the pages of a published site, built from listings of its files with their sizes, so that no page needs to be read: the site can be made of several repositories, listed without being downloaded.
+
+```ocaml
+val parse_size : string -> int option
+```
+`parse_size s` is the number `s` writes in decimal digits, or `None` if `s` is empty, holds anything else, such as a sign or a `0x` prefix, or is too large for an `int`.
+
+```ocaml
+val parse_listing : string -> ((int * string) list, string) Stdlib.result
+```
+`parse_listing s` reads a listing of files: one per line, as `<size><TAB><path>`, with the size in bytes and the path relative to the root of the listing. This is what `git ls-tree -r --format='%(objectsize)%x09%(path)'` prints, and what jq can extract from the GitHub trees API.
+
+- A path in double quotes, as git writes a path with unusual bytes, is unquoted: C escapes, and octal `\ooo` for the other bytes.
+- A line whose size is `-` is skipped: it is a git submodule, which has no size.
+- A carriage return ending a line is ignored, and so are empty lines.
+The error names the first malformed line and what is wrong with it.
+
+```ocaml
+val pages : min_size:int -> (string * (int * string) list) list -> string list
+```
+`pages ~min_size listings` is the sorted, duplicate-free URL paths of the pages of `listings`. Each listing is a pair `(prefix, files)`, where `prefix` is the URL path its root is served at, such as `"eliom/latest"`, or `""` for the site root (surrounding slashes are ignored). A page is a file whose name ends with `.html`, other than `404.html`, of at least `min_size` bytes: smaller files are taken to be redirection stubs. A page named `index.html` is given as its directory, with a trailing slash (`"eliom/latest/"`, or `""` for the root).
+
+```ocaml
+val check_base : string -> (string, string) Stdlib.result
+```
+`check_base b` is `Ok b'`, `b'` being `b` without its trailing slashes, if `b` is an `http://` or `https://` URL with a host, made of the characters of RFC 3986 only, and with no query or fragment, so that a path can be appended to it. Otherwise it is an error that says what is wrong.
+
+```ocaml
+val max_urls : int
+```
+`max_urls` is the number of URLs a sitemap may hold at most (50000).
+
+```ocaml
+val max_url_length : int
+```
+`max_url_length` is the length of a URL a sitemap may hold at most (2048 bytes).
+
+```ocaml
+val url : base:string -> string -> string
+```
+`url ~base path` is the URL `base ^ "/" ^ path`, with the trailing slashes of `base` removed and the bytes of `path` other than ASCII letters, digits, `-`, `.`, `_`, `~` and `/` percent-encoded.
+
+```ocaml
+val render : base:string -> string list -> string
+```
+`render ~base paths` is the sitemap XML document that lists, for each path of `paths` in order, the URL `url ~base path`. A sitemap must list at least one URL: `paths` should not be empty.
+
+
+---
+
 # Module `Wodoc.Theme`
 
 Built-in default assets shipped by `wodoc build`, so it produces a styled, self-contained site with no theme setup. Each is overridable: the stylesheet via the `(css …)` config stanza, the top menu via `--menu`.
@@ -1834,7 +1906,7 @@ Small helpers shared by wodoc's modules.
 ```ocaml
 val read_file : string -> string
 ```
-`read_file f` is the contents of the file `f`.
+`read_file f` is the contents of the file `f`, which can also be a pipe such as `/dev/stdin`.
 
 ```ocaml
 val write_file : string -> string -> unit
@@ -1923,6 +1995,11 @@ Link cross-package "sibling" references odoc left unresolved.
 ```ocaml
 module Sexp : sig ... end
 ```
+```ocaml
+module Sitemap : sig ... end
+```
+A sitemap (sitemaps.org protocol) of the pages of a published site, built from listings of its files with their sizes, so that no page needs to be read: the site can be made of several repositories, listed without being downloaded.
+
 ```ocaml
 module Theme : sig ... end
 ```

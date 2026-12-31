@@ -167,6 +167,24 @@ Helpers for a blog (the `(blog …)` stanza, see [config](./config.md)) built th
 
 All three read post metadata via [`Wodoc.Blog`](./Wodoc-Blog.md).
 
+## `wodoc sitemap`
+
+```text
+wodoc sitemap --base <URL> --listing <url-path>=<file>.. [--min-size <bytes>]
+```
+Prints a [sitemap](https://www.sitemaps.org/protocol.html) of a site made of several repositories, such as ocsigen.org, where each project publishes its docs from its own `gh-pages` branch. It reads listings of files rather than the files, so that the repositories need not be downloaded.
+
+Each `--listing` gives the URL path a listing is served at (`eliom/latest`, or nothing for the site root) and a file, which can be a pipe such as `/dev/stdin`. The file has one line per file, `<size><TAB><path>`, the path relative to that URL path. The listing of a local branch comes from `git ls-tree -r --format='%(objectsize)%x09%(path)' <tree>`: a path that git puts in double quotes (for its unusual bytes) is unquoted, and a submodule, which git lists with `-` as its size, is skipped. The listing of a remote branch comes, without cloning it, from the GitHub trees API, which truncates a tree too large for one answer (the `error` below stops on it). The API gives the paths as they are, so a path that really starts with a double quote is read as git quoting, and most likely rejected:
+
+```sh
+gh api 'repos/ocsigen/eliom/git/trees/gh-pages:13.0?recursive=1' \
+  --jq 'if .truncated then error("truncated tree") else
+         .tree[] | select(.type == "blob") | "\(.size)\t\(.path)" end'
+```
+The sitemap lists every HTML file other than a `404.html`, with an `index.html` given as its directory, under `--base`: the `http://` or `https://` URL of the site root, such as `https://ocsigen.org`, with no query or fragment. The HTML files under `--min-size` bytes, 1024 by default, are left out: they are the redirection stubs of renamed pages, and a wodoc page is always larger.
+
+A listing with no page gets a warning, as it is most likely one that failed to be written. The command fails if a listing has a malformed line, or if the sitemap would list no page, more than the 50,000 a sitemap may list, or a URL longer than the 2048 bytes a sitemap allows.
+
 ## Putting it together
 
 The turn-key way is a single `wodoc build` per version, configured by `doc/wodoc`. Under the hood that chains `preprocess | odoc | assemble` per page (with `nav`/`resolve-refs` for the left navigation and cross-package links), using `convert` once up front to bring a legacy wiki manual over to `.mld`. This very site is built that way; see [`doc/wodoc`](https://github.com/ocsigen/wodoc/blob/master/doc/wodoc) (the config) in the repository, and the shared site menu served at [`/doc/menu.html`](https://ocsigen.org/doc/menu.html) (one canonical copy reused by every Ocsigen project), for a complete, working example.
