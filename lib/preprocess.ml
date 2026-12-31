@@ -85,6 +85,15 @@ let ref_marker ~label target =
 
 let is_space = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
 
+(* Where odoc reads plain text and would show a marker: the alternative text of a
+   media element, and the rest of the line after these tags. *)
+let media =
+  List.concat_map
+    (fun m -> ["{{" ^ m ^ "!"; "{{" ^ m ^ ":"])
+    ["image"; "audio"; "video"]
+
+let text_tags = ["@author"; "@since"; "@version"; "@canonical"]
+
 let mark_refs s =
   let len = String.length s in
   let out = Buffer.create (len + 64) in
@@ -143,6 +152,12 @@ let mark_refs s =
       then copy_to (past_nested '{' '}' 0 (i + 2))
       else if starts_with "{%" i
       then copy_to (past "%}" (i + 2))
+      else if List.exists (fun m -> starts_with m i) media
+      then copy_to (past_nested '{' '}' 0 (i + 1))
+      else if
+        (i = 0 || is_space s.[i - 1])
+        && List.exists (fun t -> opens t i) text_tags
+      then copy_to (past "\n" i)
       else if starts_with "{!" i || starts_with "{{!" i
       then (
         let label = s.[i + 1] = '{' in

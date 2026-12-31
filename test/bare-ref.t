@@ -18,6 +18,27 @@ reference, to tell them apart. A list of modules is not a reference:
   {!modules: Ot.Spinner Ot.Popup}
   $ wodoc preprocess once.mld | diff once.mld -
 
+No marker where odoc reads plain text and would show it: the alternative text of an
+image, and the tags that hold a text rather than a description:
+
+  $ cat > text.mld <<'XEOF'
+  > {{image!x.png}Alt {!Ot.Tip} and {{!Ot.Tip.type-t}tip}} then {!Ot.Tip}
+  > {{video:https://example.org/x.mp4}Alt {b {!Ot.Tip}}} then {!Ot.Tip}
+  > Write to me@author or {!Ot.Tip}
+  > @author Me {!Ot.Tip}
+  > @since 1.0 {!Ot.Tip}
+  > @version 1.0 {!Ot.Tip}
+  > @return a {!Ot.Tip}
+  > XEOF
+  $ wodoc preprocess text.mld
+  {{image!x.png}Alt {!Ot.Tip} and {{!Ot.Tip.type-t}tip}} then {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+  {{video:https://example.org/x.mp4}Alt {b {!Ot.Tip}}} then {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+  Write to me@author or {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+  @author Me {!Ot.Tip}
+  @since 1.0 {!Ot.Tip}
+  @version 1.0 {!Ot.Tip}
+  @return a {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+
 The rendering pass passes it to the resolver:
 
   $ cat > odoc.html <<'XEOF'
