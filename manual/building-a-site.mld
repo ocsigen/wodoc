@@ -324,7 +324,9 @@ The layout token is [multilib] (one [<pkg>.<lib>/] subtree per library), [root]
 package, e.g. js_of_ocaml, tyxml). Any project can host others this way, with or
 without [(variants …)]; a page that carries no variant of its own links to
 the server library of a [multilib] target. See [(hosted …)] in
-{{!page-"config"}Configuration} and {{!page-"commands"}[wodoc requalify-xrefs]}.
+{{!page-"config"}Configuration}, and [--dep-version] in
+{{!page-"commands"}[wodoc build]}, which makes a manual for an older release
+link to the docs of that release.
 
 A reference to another project that odoc cannot resolve reaches wodoc without
 its kind, so a lowercase name is taken for a value: [{!Myproj.Form.param}]

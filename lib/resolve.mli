@@ -34,7 +34,10 @@ val html :
     (both [xref-unresolved] spans and bare [<code>] qualified names), outside
     [<pre>] blocks, and returns the new HTML. A [<!--wodoc-ref:KIND-->]
     sentinel right before a reference gives its kind, which odoc does not
-    render for an unresolved one. *)
+    render for an unresolved one. Without a sentinel, a last component that
+    does not start with an uppercase letter is taken for a type in an
+    unresolved path in code (a dotted path in a span with no [title], as odoc
+    renders it there), and for a value elsewhere. *)
 
 (** How a hosted project's libraries are laid out under [<dir>/latest/]. Below
     a library, the module path is odoc's in every layout. *)
@@ -95,22 +98,8 @@ val deps :
     own leftover refs are kept as text). The OCaml port of [resolve-deps.py].
     As in {!html}, a [<!--wodoc-ref:KIND-->] sentinel gives the kind of the
     reference it precedes, hence its anchor ([#type-t] rather than
-    [#val-t]). *)
-
-val requalify :
-   wrapped:(string * string) list
-  -> exists:(string -> bool)
-  -> string
-  -> string
-(** [requalify ~wrapped ~exists page] rewrites flat cross-project links to a
-    wrapped library's module (e.g. [.../eliom.server/Eliom_content/…], emitted by
-    [odoc_driver --remap] for a doc built against a release from before the
-    library was wrapped) into the qualified path the target deploys
-    ([.../eliom.server/Eliom/Content/…]). [wrapped] maps a project deploy-dir to
-    its wrapper module ([("eliom","Eliom")]). The flat→qualified mapping is not
-    uniform (renamed vs kept module names), so each candidate is probed with
-    [exists] (the caller resolves the candidate URL against the page's location
-    and stats the target). *)
+    [#val-t]), and an unresolved path in code links a lowercase last
+    component as a type. *)
 
 val ocaml_org_versions : string -> (string * string) list
 (** [ocaml_org_versions page]: the [(package, version)] pairs of the ocaml.org
@@ -144,4 +133,5 @@ val markdown :
     the project deploys in (here its Markdown twin),
     else to the package's documentation on ocaml.org, at the version given by
     [versions] (["latest"] when absent). Links in fenced code blocks, absolute
-    links and anchors are left alone. *)
+    links and anchors are left alone, and so is a link out of the package to
+    anything but a [.md] page: a file published with the site. *)

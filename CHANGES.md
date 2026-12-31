@@ -53,9 +53,10 @@ Config simplifications (breaking):
   passes raw markup through verbatim, so every directive reached the twin as an
   HTML comment: the site's own `index.md` held 100 of them and the tutorial's
   `basics.md` 134, which defeats the point of a readable twin. The
-  presentational directives are dropped; `img` becomes a Markdown image and the
-  target of `a` is carried over to its block's first heading (or around a
-  one-line block), so no image or link is lost. `wodoc render --markdown`
+  presentational directives are dropped; `img` becomes a Markdown image,
+  `iframe` a link to the page it shows, and the target of `a` is carried over to
+  its block's first heading (or around a one-line block), so no image or link is
+  lost. `wodoc render --markdown`
   applies the pass for a site that builds its twins by hand.
 - The Markdown twins and the `llms.txt`/`llms-full.txt` indexes are now required:
   a build that cannot produce them fails, where it used to warn and carry on.
@@ -87,10 +88,18 @@ Config simplifications (breaking):
   project, for a project whose site label is short or whose landing page does
   not open with a description. Without a landing paragraph, the summary is
   now a neutral line instead of one naming Ocsigen.
+- `(odoc-driver <pkg> …)` takes its packages as a list, as well as one quoted
+  string. The list form was read as no setting at all, with no warning, so the
+  project silently built with `dune build @doc` instead (js_of_ocaml did).
 - A single-package odoc-driver project can land on its `index.mld`
   (`(landing index.html)`). The root `index.html` of its tree was taken for
   odoc's package list and skipped, and the version root redirect that replaced
   it pointed at itself: a redirect loop on the home page.
+
+Directives:
+
+- `{%wodoc:iframe src=… title=…%}` shows another page inside a page, such as a
+  live demo published with the documentation. Stock odoc drops it.
 
 Navigation:
 
@@ -125,6 +134,8 @@ Cross-project references:
 - A reference odoc could not resolve keeps the kind the `.mld` source gave it
   (`{!M.type-t}`, `{!M.exception-E}`, `{!type:M.t}`): it links to `#type-t` or
   `#exception-E`, where wodoc used to guess `#val-t` for every lowercase name.
+- A type odoc could not resolve in a signature (`'a Lwt.t` in a `val`) links to
+  `#type-t`, not `#val-t`, in another project as in a sibling package.
 - A resolved link to a manual page in a subdirectory of another project's manual
   (`workflow/mobile.html` in Eliom) goes to that page, not under a library
   (`eliom.server/workflow/mobile.html`, a missing page).
@@ -137,6 +148,10 @@ Cross-project references:
 - `wodoc build --dep-version <dir>=<version>` makes the links into a hosted
   project go to the docs of that version instead of `latest` (or `dev`), so
   that a manual for an older release links to the APIs of that release.
+- `wodoc requalify-xrefs` is removed. It rewrote the flat module links of a doc
+  built against a release from before a wrapper (`Eliom_content`) into the
+  wrapped paths the current releases deploy (`Eliom/Content`). A manual for such
+  a release now links to that release's docs, with `--dep-version`.
 - Every build now reports the markup that was meant to become a link or an image
   and did not (a dead reference, a wikicréole image the wiki conversion left
   behind) and `wodoc build --strict-refs` makes that a build failure, for a doc

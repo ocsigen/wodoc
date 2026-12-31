@@ -103,7 +103,10 @@ let () =
     ; "#anchor"
     ; "https://example.org/x.md"
     ; "/tyxml/"
-    ; "./../../../outside/the/tree.md" ];
+    ; "./../../../outside/the/tree.md"
+    ; (* not a page of odoc: a file published next to the package's directory *)
+      "../../demo/index.html#popup"
+    ; "../../img/shot.png" ];
   check "fenced code"
     ~expected:
       "```\n[x](./../../tyxml/ppx.md)\n```\n[x](../../../tyxml/latest/tyxml/ppx.md)"

@@ -176,6 +176,7 @@ a:hover { text-decoration: underline; }
 .odoc-content li { margin: 0.25rem 0; }
 .odoc-content blockquote { margin: 1rem 0; padding: 0.2rem 1rem; border-left: 3px solid var(--border); color: var(--muted); }
 .odoc-content img { max-width: 100%; }
+.rightcol iframe { display: block; max-width: 100%; margin: 0.8rem 0; border: 1px solid var(--border); }
 
 .odoc-content code, .odoc-content pre, .spec, .odoc-spec { font-family: var(--mono); font-size: 0.9em; }
 .odoc-content code { background: var(--code-bg); padding: 0.12em 0.35em; border-radius: 4px; }

@@ -82,7 +82,9 @@ let global_sub re f s =
    [rest] below a root module, for a reference of kind [kind] ("" if unknown):
    a value, a type or an exception is a member of its parent module's page,
    anchored after its kind; anything else is a module, a directory of its own.
-   Without a kind, a lowercase last component is taken for a value. *)
+   Without a kind (a reference in prose whose source did not name it), a last
+   component that does not start with an uppercase letter is taken for a
+   value. *)
 let member_anchor kind rest =
   match List.rev rest with
   | [] -> [], ""
@@ -92,7 +94,7 @@ let member_anchor kind rest =
       | "val" | "method" -> member "val"
       | "type" -> member "type"
       | "exception" -> member "exception"
-      | "" when String.length last > 0 && is_lower last.[0] -> member "val"
+      | "" when last <> "" && not (is_upper last.[0]) -> member "val"
       | _ -> rest, "")
 
 (* [link_for siblings base raw] is the relative URL for a qualified name rooted
@@ -135,6 +137,30 @@ let span_re =
    ^ "<span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?>\\([^<]*\\)</span>\\(\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*\\)"
     )
 
+(* The kind of [raw], a path odoc could not resolve in code. odoc gives a
+   [title] to the span of an unresolved reference with a label (one without a
+   label renders as bare [<code>]), and none to an unresolved path in a
+   signature or a type expression, where a lowercase last component never names
+   a value: it is a type, or more rarely a class, a class type or a lowercase
+   module type, whose page or anchor [#type-] misses (it lands on the parent
+   module's page). A type name may start with ['_']. Text that is not an OCaml
+   path (such as the default alt text [./foo.png] of an unresolved media
+   element, also without a title) gets no kind. *)
+let path_kind raw =
+  let path_char c =
+    is_lower c || is_upper c
+    || (c >= '0' && c <= '9')
+    || String.contains "_'." c
+  in
+  let last =
+    match String.rindex_opt raw '.' with
+    | Some i -> String.sub raw (i + 1) (String.length raw - i - 1)
+    | None -> raw
+  in
+  if String.for_all path_char raw && last <> "" && not (is_upper last.[0])
+  then "type"
+  else ""
+
 (* The kind, the reference and the label of the [span_re] match on [whole]. *)
 let span_parts whole =
   let mark = try Str.matched_group 2 whole with Not_found -> "" in
@@ -143,6 +169,7 @@ let span_parts whole =
   let trailing = Str.matched_group 6 whole in
   let label = visible ^ trailing in
   let raw = String.trim (if title <> "" then title else label) in
+  let mark = if mark = "" && title = "" then path_kind raw else mark in
   with_kind mark raw, label
 
 let fix_spans siblings base s =
@@ -391,11 +418,12 @@ let module_url hosted relroot version side pkg kind modhead rest =
 
 (* Which hosted project a module reference rooted at [head] belongs to: through
    the project's wrapper module ([Eliom.Registration]) or a module named after it
-   ([Eliom_content], a name from before the project was wrapped: its link is
-   kept flat, and only the separate [requalify-xrefs] pass repairs it on a
-   current tree), or through its own root module for a project that declares no
-   wrapper ([Js_of_ocaml.Js], [Lwt.bind]). [None] for a dependency we do not
-   host, whose reference is left as text. *)
+   ([Eliom_content], a name from before the project was wrapped, whose link
+   stays flat: a manual that uses such names links to a release from before
+   the wrapper, with [wodoc build --dep-version]), or through its own root
+   module for a project that declares no wrapper ([Js_of_ocaml.Js],
+   [Lwt.bind]). [None] for a dependency we do not host, whose reference is
+   left as text. *)
 let hosted_head hosted head =
   match
     List.find_opt
@@ -597,8 +625,14 @@ let markdown ~hosted ~versions ~version ~own ~deployed ~base ~src ~out page =
             else base ^ "/" ^ dst ^ anchor
           else
             let dirs, file = split_last r rest in
-            foreign_link ~hosted ~versions ~version ~relroot:(base ^ "/../..")
-              pkg dirs file anchor
+            if Filename.check_suffix file ".md"
+            then
+              foreign_link ~hosted ~versions ~version ~relroot:(base ^ "/../..")
+                pkg dirs file anchor
+            else
+              (* odoc links to pages as [.md]: this is a file of the site,
+                 outside the package's directory *)
+              target
       | _ -> target
   in
   let relink_line l =
@@ -621,88 +655,3 @@ let markdown ~hosted ~versions ~version ~own ~deployed ~base ~src ~out page =
       (String.split_on_char '\n' page)
   in
   String.concat "\n" (List.rev lines)
-
-(* --- requalify cross-project links to wrapped libraries (post-pass) ---
-   A link can name a wrapped library's module by a FLAT path (e.g.
-   [Eliom_content]): odoc_driver --remap emits one when the doc was built against
-   a release from before the library was wrapped, and [deps] keeps it. The
-   current release deploys that module UNDER its wrapper: [Eliom/Content] for a
-   renamed module, or [Eliom/Eliom_react] for one that kept its name. The
-   mapping is therefore not uniform, so we PROBE: for a flat top segment
-   [<W>_<x>] right after a wrapped project's [<dir>.<lib>/], try [<W>/<Cap x>]
-   then [<W>/<W>_<x>] and keep the one whose target [exists]. *)
-let cap s =
-  if s = ""
-  then s
-  else
-    String.make 1 (Char.uppercase_ascii s.[0])
-    ^ String.sub s 1 (String.length s - 1)
-
-let requalify_url ~wrapped ~exists url =
-  List.fold_left
-    (fun url (dir, wrapper) ->
-       (* the flat module sits right after either a multi-library segment
-          ([<dir>.<lib>/], eliom/toolkit) or a version segment of a
-          single-package manual-root project ([<dir>/<version>/], ocsigenserver). *)
-       let res =
-         [ Printf.sprintf "\\(/%s\\.[a-z_]+/\\)%s_\\([A-Za-z0-9_]+\\)"
-             (Str.quote dir) (Str.quote wrapper)
-         ; Printf.sprintf "\\(/%s/[^/]+/\\)%s_\\([A-Za-z0-9_]+\\)"
-             (Str.quote dir) (Str.quote wrapper) ]
-       in
-       let try_re re =
-         match Str.search_forward (Str.regexp re) url 0 with
-         | exception Not_found -> None
-         | _ ->
-             let lib = Str.matched_group 1 url
-             and rest = Str.matched_group 2 url in
-             let b = Str.match_beginning () and e = Str.match_end () in
-             let mk seg =
-               String.sub url 0 b ^ lib ^ wrapper ^ "/" ^ seg
-               ^ String.sub url e (String.length url - e)
-             in
-             let c1 = mk (cap rest) and c2 = mk (wrapper ^ "_" ^ rest) in
-             if exists c1 then Some c1 else if exists c2 then Some c2 else None
-       in
-       match List.find_map try_re res with Some u -> u | None -> url)
-    url wrapped
-
-(* A cross-project link that omits the version segment ([../../eliom/page.html]
-   instead of [../../eliom/latest/page.html]): insert [latest/] after the project
-   segment (the first one past any [../] / leading [/]). [None] if there is no
-   such segment or it is already a version. *)
-let latest_insert url =
-  let re =
-    Str.regexp "^\\(\\(\\.\\./\\)*\\|/\\)\\([A-Za-z][A-Za-z0-9_-]*\\)/\\(.+\\)$"
-  in
-  if Str.string_match re url 0
-  then
-    let pre = Str.matched_group 1 url
-    and proj = Str.matched_group 3 url
-    and rest = Str.matched_group 4 url in
-    if String.length rest >= 7 && String.sub rest 0 7 = "latest/"
-    then None
-    else Some (pre ^ proj ^ "/latest/" ^ rest)
-  else None
-
-(* [requalify ~wrapped ~exists page] repairs BROKEN cross-project links in every
-   href/src of [page] by probing: a link that already resolves is left as is;
-   otherwise try the wrapped flat→qualified rewrite, then a missing-[latest/]
-   version-segment insertion, keeping the first candidate that [exists]. *)
-let requalify ~wrapped ~exists page =
-  let re = Str.regexp "\\(href\\|src\\)=\"\\([^\"]*\\)\"" in
-  global_sub re
-    (fun s ->
-       let attr = Str.matched_group 1 s and url = Str.matched_group 2 s in
-       let fixed =
-         if url = "" || exists url
-         then url
-         else
-           let w = requalify_url ~wrapped ~exists url in
-           if w <> url && exists w
-           then w
-           else
-             match latest_insert url with Some v when exists v -> v | _ -> url
-       in
-       Printf.sprintf "%s=\"%s\"" attr fixed)
-    page

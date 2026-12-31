@@ -163,9 +163,9 @@ on-this-page, the config-declared nav), then fills the shared menu, marks the
 current project/package, resolves sibling references and ships the assets, the
 version redirect and the [latest] symlink. Without [--src] it builds the odoc
 HTML itself: [dune build @doc] by default, or (when the config has
-[(odoc-driver <pkg>)]) [odoc_driver <pkg> --remap] on the {e installed} package
-(the engine ocaml.org uses), needed for a package whose libraries share module names
-([(variants …)]) and would collide under [dune build @doc].
+[(odoc-driver <pkg> …)]) [odoc_driver <pkg> … --remap] on the {e installed}
+packages (the engine ocaml.org uses), needed for a package whose libraries share
+module names ([(variants …)]) and would collide under [dune build @doc].
 
 {2 Markdown twins and the llms.txt index (for AIs)}
 
@@ -189,9 +189,10 @@ root [/llms.txt] (built by the vitrine) links each project's [llms.txt] in turn.
 The twins are {b free of wodoc markers}: odoc's Markdown backend passes raw markup
 through verbatim, so the [{%wodoc:%}] directives would otherwise land in them as
 HTML comments. Markdown has neither containers nor classes, so the presentational
-ones are dropped; the two that carry content are kept, [img] as a Markdown image
-and the target of [a] (a link around a whole block) carried over to the block's
-first heading, or around a one-line block. [wodoc render --markdown <page.md>]
+ones are dropped; those that carry content are kept: [img] as a Markdown image,
+[iframe] as a link to the page it shows, and the target of [a] (a link around a
+whole block) carried over to the block's first heading, or around a one-line
+block. [wodoc render --markdown <page.md>]
 applies that pass on its own, for a site that builds its twins by hand.
 
 The links of the twins {b lead to the same pages as the HTML}. odoc's Markdown
@@ -211,26 +212,6 @@ a build that skipped them quietly would delete the twins already online. Disable
 them per project with [(markdown false)] in the config (see
 {{!page-"config"}Configuration}), for example for a project whose Markdown output
 is not yet useful.
-
-{2 Requalifying cross-project links}
-
-{@text[
-wodoc requalify-xrefs --site <root> [--wrapped <dir>=<Wrapper>]..
-]}
-
-A doc built against a release from before a library was {e wrapped} names its
-modules by a FLAT path ([Eliom_content]), but the current release deploys them
-under its wrapper: [Eliom/Content] for a renamed module, [Eliom/Eliom_react]
-for one that kept its name. Since that mapping is not uniform, this post-pass
-over a co-located multi-project [<root>] PROBES each wrapped project's tree: for
-a flat [<W>_<x>] segment after a [<dir>.<lib>/], it tries [<W>/<Cap x>] then
-[<W>/<W>_<x>] and keeps the link whose target exists.
-[--wrapped <dir>=<Wrapper>] (repeatable) lists the wrapped projects (e.g.
-[eliom=Eliom], [ocsigen-toolkit=Ot]).
-
-This is a repair for docs already published. A manual for an older release
-that keeps its flat names should rather link to the docs of that release, with
-[wodoc build --dep-version] (see above), where those names still exist.
 
 {2 Releasing a stable version}
 
