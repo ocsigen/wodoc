@@ -1,7 +1,8 @@
 (** Small helpers shared by wodoc's modules. *)
 
 val read_file : string -> string
-(** [read_file f] is the contents of the file [f]. *)
+(** [read_file f] is the contents of the file [f], which can also be a pipe
+    such as [/dev/stdin]. *)
 
 val write_file : string -> string -> unit
 (** [write_file f s] writes [s] to the file [f], replacing its contents. *)

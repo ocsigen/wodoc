@@ -1,8 +1,4 @@
-let read_file f =
-  let ic = open_in_bin f in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr ic)
-    (fun () -> really_input_string ic (in_channel_length ic))
+let read_file f = In_channel.with_open_bin f In_channel.input_all
 
 let write_file f s =
   let oc = open_out_bin f in
