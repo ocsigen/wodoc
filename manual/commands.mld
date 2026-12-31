@@ -417,15 +417,19 @@ wodoc sitemap --base <URL> --listing <url-path>=<file>.. [--min-size <bytes>]
 Prints a {{:https://www.sitemaps.org/protocol.html}sitemap} of a site made of
 several repositories, such as ocsigen.org, where each project publishes its
 docs from its own [gh-pages] branch. It reads listings of files rather than the
-files, so that the repositories need not be downloaded. Each [--listing] gives
-the URL path a listing is served at ([eliom/latest], or nothing for the site
-root) and a file with one line per file, [<size><TAB><path>], the path
-relative to that URL path. A path that git puts in quotes (for its unusual
-bytes) is unquoted, and a carriage return ending a line is ignored. The
-listing of a local branch comes from
-[git ls-tree -r --format='%(objectsize)%x09%(path)' <tree>]; that of a
-remote one, without cloning it, from the GitHub trees API, which truncates a
-tree too large for one answer (the [error] below stops on it):
+files, so that the repositories need not be downloaded.
+
+Each [--listing] gives the URL path a listing is served at ([eliom/latest], or
+nothing for the site root) and a file, which can be a pipe such as
+[/dev/stdin]. The file has one line per file, [<size><TAB><path>], the path
+relative to that URL path. The listing of a local branch comes from
+[git ls-tree -r --format='%(objectsize)%x09%(path)' <tree>]: a path that git
+puts in double quotes (for its unusual bytes) is unquoted, and a submodule,
+which git lists with [-] as its size, is skipped. The listing of a remote
+branch comes, without cloning it, from the GitHub trees API, which truncates a
+tree too large for one answer (the [error] below stops on it). The API gives
+the paths as they are, so a path that really starts with a double quote is
+read as git quoting, and most likely rejected:
 
 {@sh[
 gh api 'repos/ocsigen/eliom/git/trees/gh-pages:13.0?recursive=1' \
@@ -433,13 +437,17 @@ gh api 'repos/ocsigen/eliom/git/trees/gh-pages:13.0?recursive=1' \
          .tree[] | select(.type == "blob") | "\(.size)\t\(.path)" end'
 ]}
 
-The sitemap lists every HTML file other than [404.html], with an [index.html]
-given as its directory, under [--base], the [http://] or [https://] origin
-of the site, such as [https://ocsigen.org]. The HTML files under
-[--min-size] bytes, 1024 by default, are left out: they are the redirection
-stubs of renamed pages, and a wodoc page is always larger. The command fails
-if a listing has a malformed line, or if the site has more than the 50,000
-pages a sitemap may list.
+The sitemap lists every HTML file other than a [404.html], with an
+[index.html] given as its directory, under [--base]: the [http://] or
+[https://] URL of the site root, such as [https://ocsigen.org], with no query
+or fragment. The HTML files under [--min-size] bytes, 1024 by default, are left
+out: they are the redirection stubs of renamed pages, and a wodoc page is
+always larger.
+
+A listing with no page gets a warning, as it is most likely one that failed to
+be written. The command fails if a listing has a malformed line, or if the
+sitemap would list no page, more than the 50,000 a sitemap may list, or a URL
+longer than the 2048 bytes a sitemap allows.
 
 {1 Putting it together}
 

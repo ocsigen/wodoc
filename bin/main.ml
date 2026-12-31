@@ -779,46 +779,66 @@ let () =
       in
       let base =
         match List.assoc_opt "base" flags with
-        | Some b when Wodoc.Util.is_url b -> b
-        | Some b -> fail "--base %s: expected an http:// or https:// URL" b
         | None -> usage ()
+        | Some b -> (
+          match Wodoc.Sitemap.check_base b with
+          | Ok b -> b
+          | Error why -> fail "--base %s: %s" b why)
       in
       let min_size =
         match List.assoc_opt "min-size" flags with
         | None -> 1024
         | Some s -> (
-          match int_of_string_opt s with
-          | Some n when n >= 0 -> n
-          | _ -> fail "--min-size %s: expected a number of bytes" s)
+          match Wodoc.Sitemap.parse_size s with
+          | Some n -> n
+          | None -> fail "--min-size %s: expected a number of bytes" s)
+      in
+      (* an error opening the file names it, an error reading it does not *)
+      let read file =
+        match read_file file with
+        | s -> s
+        | exception Sys_error m ->
+            if String.starts_with ~prefix:(file ^ ": ") m
+            then fail "%s" m
+            else fail "%s: %s" file m
       in
       let listings =
-        List.rev
-          (List.filter_map
-             (fun (k, v) ->
-                if k <> "listing"
-                then None
-                else
-                  match String.index_opt v '=' with
-                  | None -> fail "--listing %s: expected <url-path>=<file>" v
-                  | Some i -> (
-                      let prefix = String.sub v 0 i
-                      and file =
-                        String.sub v (i + 1) (String.length v - i - 1)
-                      in
-                      match Wodoc.Util.read_file file with
-                      | exception Sys_error m -> fail "%s" m
-                      | s -> (
-                        match Wodoc.Sitemap.parse_listing s with
-                        | Ok files -> Some (prefix, files)
-                        | Error m -> fail "%s: %s" file m)))
-             flags)
+        List.filter_map
+          (fun (k, v) ->
+             if k <> "listing"
+             then None
+             else
+               match split_pair v with
+               | None | Some (_, "") ->
+                   fail "--listing %s: expected <url-path>=<file>" v
+               | Some (prefix, file) -> (
+                 match Wodoc.Sitemap.parse_listing (read file) with
+                 | Error m -> fail "%s: %s" file m
+                 | Ok files ->
+                     (* most likely a listing that failed to be written *)
+                     if Wodoc.Sitemap.pages ~min_size [prefix, files] = []
+                     then
+                       Printf.eprintf
+                         "wodoc sitemap: warning: %s lists no page\n" file;
+                     Some (prefix, files)))
+          (List.rev flags)
       in
       if listings = [] then usage ();
       let pages = Wodoc.Sitemap.pages ~min_size listings in
       let n = List.length pages in
+      if n = 0 then fail "no page in the listings, and a sitemap needs one";
       if n > Wodoc.Sitemap.max_urls
       then
         fail "%d pages, more than the %d a sitemap may list" n
           Wodoc.Sitemap.max_urls;
+      List.iter
+        (fun p ->
+           let n = String.length (Wodoc.Sitemap.url ~base p) in
+           if n > Wodoc.Sitemap.max_url_length
+           then
+             fail
+               "the URL of %s has %d bytes, more than the %d a sitemap allows" p
+               n Wodoc.Sitemap.max_url_length)
+        pages;
       print_string (Wodoc.Sitemap.render ~base pages)
   | _ -> usage ()
