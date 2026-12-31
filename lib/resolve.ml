@@ -342,7 +342,18 @@ let link_unresolved url s =
              Printf.sprintf "<a href=\"%s\">%s</a>" url r.label, r.stop))
     s
 
+(* A list of modules shows a copy of each one's synopsis, and odoc does not
+   resolve the references in the copy: the module's own page does. *)
+let without_synopses =
+  let synopsis = Str.regexp_string "<span class=\"synopsis\">" in
+  substitute synopsis (fun s ->
+    let start = Str.match_end () in
+    match closing_span s start with
+    | Some close -> "", close + String.length "</span>"
+    | None -> "", start)
+
 let unresolved page =
+  let page = without_synopses page in
   let rec go acc i =
     match Str.search_forward unresolved_re page i with
     | exception Not_found -> List.rev acc
@@ -505,6 +516,15 @@ let fix_resolved hosted relroot version side s =
        | _ -> m0)
     s
 
+(* The path of a page and the anchor of the section it ends with, if any:
+   [guide/intro.scope] is [("guide/intro", "#scope")]. *)
+let split_section path =
+  match String.rindex_opt path '.' with
+  | Some i ->
+      ( String.sub path 0 i
+      , "#" ^ String.sub path (i + 1) (String.length path - i - 1) )
+  | None -> path, ""
+
 (* A cross-package PAGE reference [{!/pkg/page-x}] that odoc could not resolve
    renders as ["/pkg/path"] (leading '/', the
    "page-" prefix dropped, '/'-separated sub-pages, an optional ".section"
@@ -515,14 +535,7 @@ let page_link hosted relroot version raw =
     match find_hosted hosted pkg with
     | None -> None
     | Some (dir, layout, _) ->
-        let path = String.concat "/" rest in
-        let file, anchor =
-          match String.rindex_opt path '.' with
-          | Some i ->
-              ( String.sub path 0 i
-              , "#" ^ String.sub path (i + 1) (String.length path - i - 1) )
-          | None -> path, ""
-        in
+        let file, anchor = split_section (String.concat "/" rest) in
         Some
           (hosted_page_url relroot version dir layout pkg
              (file ^ ".html" ^ anchor)))
@@ -610,15 +623,17 @@ let dep_url hosted relroot version side self r =
 (* Is this unresolved reference a defect of OUR documentation, as opposed to one
    into a dependency we do not host, which is expected and unfixable here?
    Ours are:
-   - a page reference by its path, in this project ([./intro]) or another
-     ([/eliom/intro]): if its package is missing from the table, the table is
-     what is wrong;
-   - a lowercase head on a MANUAL page: a page or section of this project that
-     leads nowhere ([server-services.scope]). On an API page, only one naming a
-     manual page of this build ([page-"ppx"] referenced from another package):
-     otherwise it names a value or type of a signature odoc could not reach,
-     typically one the standard library's functors document ([key], [elt] in an
-     applied [Map.Make]), which is not ours to fix;
+   - on a MANUAL page, a page or section of this project that leads nowhere: a
+     lowercase head ([server-services.scope]) or a path ([./intro], [//intro]);
+     and a page of a package it names ([/eliom/intro]): if the package is missing
+     from the table, the table is what is wrong;
+   - on an API page, a reference may come from a signature of another package,
+     included here. A path is then relative to that package, and a lowercase
+     head names a value or type odoc could not reach, typically one the standard
+     library's functors document ([key], [elt] in an applied [Map.Make]): not ours
+     to fix. So only a reference that names this project ([/demo/intro]) or one
+     of its manual pages ([page-"ppx"], [//guide/page-intro]) is ours. Every
+     package has an [index]: that name alone tells nothing;
    - a module reference into a project the tables cover, EXCEPT this project's
      own: a reference to a module it does not publish is deliberately left as
      text, not a defect to report on every build. One that names its library
@@ -630,6 +645,12 @@ let is_ours ~hosted ~siblings ~self ~in_api ~pages raw =
     | Some (pkg, _) -> pkg <> self
     | None -> List.mem_assoc head siblings
   in
+  let is_page name =
+    name <> "index"
+    && List.exists
+         (fun p -> p = name || String.ends_with ~suffix:("/" ^ name) p)
+         pages
+  in
   let _, path = split_kind raw in
   match split_root path with
   | Some (lib, path) when is_upper path.[0] -> (
@@ -638,11 +659,16 @@ let is_ours ~hosted ~siblings ~self ~in_api ~pages raw =
       match components path with
       | head :: _ -> covered hosted head
       | [] -> false)
-  | _ when String.length path > 1 && (path.[0] = '/' || path.[0] = '.') -> true
-  | _ -> (
+  | Some (pkg, _) -> (not in_api) || pkg = self
+  | None when path <> "" && (path.[0] = '/' || path.[0] = '.') ->
+      let segs = String.split_on_char '/' path in
+      let segs = List.filter (fun d -> not (List.mem d [""; "."; ".."])) segs in
+      let page, _ = split_section (String.concat "/" segs) in
+      (not in_api) || is_page page
+  | None -> (
     match components path with
     | [] -> false
-    | head :: _ when is_lower head.[0] -> (not in_api) || List.mem head pages
+    | head :: _ when is_lower head.[0] -> (not in_api) || is_page head
     | head :: _ -> covered (hosted_head hosted head) head)
 
 let deps ~hosted ~relroot ~version ~side ~self s =

@@ -1113,27 +1113,21 @@ let run
      does not host are counted apart -- expected, and unfixable here. See
      {!Lint}. *)
   let dead_refs = ref [] and dead_images = ref [] and foreign_refs = ref [] in
-  (* An API page lives under a module directory -- a path segment starting with a
-     capital; every other page is a manual one. That tells a dead page reference
-     apart from a value odoc could not reach inside a signature. *)
+  (* An API page is the [index.html] of a module directory -- a path segment
+     starting with a capital, itself or above it; every other page is a manual
+     one. That tells a dead page reference apart from what an included signature
+     refers to. *)
   let in_api rel =
-    List.exists
-      (fun seg -> seg <> "" && seg.[0] >= 'A' && seg.[0] <= 'Z')
-      (String.split_on_char '/' rel)
-  in
-  (* A library's index page repeats each module's synopsis, and odoc does not
-     resolve the references inside those copies -- the module's own page does. So
-     the references there are not diagnostics: they are already reported, or
-     already links, where they belong. *)
-  let is_library_index rel =
-    Filename.basename rel = "index.html" && Filename.dirname rel <> "."
+    Filename.basename rel = "index.html"
+    && List.exists
+         (fun seg -> seg <> "" && seg.[0] >= 'A' && seg.[0] <= 'Z')
+         (String.split_on_char '/' rel)
   in
   let pages =
     List.filter_map
       (fun rel ->
-         if in_api rel
-         then None
-         else Some (Filename.remove_extension (Filename.basename rel)))
+         let page = strip rel in
+         if in_api page then None else Some (Filename.remove_extension page))
       rels
   in
   let ours rel =
@@ -1157,11 +1151,7 @@ let run
          | [] -> ()
          | items -> acc := (strip rel, items) :: !acc
        in
-       let dead, foreign =
-         if is_library_index (strip rel)
-         then [], []
-         else Lint.unresolved_refs ~ours:(ours (strip rel)) page
-       in
+       let dead, foreign = Lint.unresolved_refs ~ours:(ours (strip rel)) page in
        note dead_refs dead;
        note foreign_refs foreign;
        note dead_images (Lint.wiki_images page);
