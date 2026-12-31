@@ -89,7 +89,12 @@ cross-PROJECT references to another hosted Ocsigen project (both resolved
 ocaml.org dep links and unresolved references), relative to [--relroot]; [--self]
 keeps the project's own leftover refs as text. [--version] is the target's version
 directory, [latest] by default. [wodoc build] passes [dev] for a [dev] manual, so
-a development doc links against development APIs. See {!Wodoc.Resolve}.
+a development doc links against development APIs. Given both, the command links the
+siblings first, as [wodoc build] does. See {!Wodoc.Resolve}.
+
+The comments [<!--wodoc-ref:…-->] that [wodoc render] and [wodoc assemble] leave in
+the page are for these passes. [--hosted] comes last and removes them. A page that
+does not go through it keeps them; they do not show.
 
 {1 [wodoc convert]}
 
@@ -136,14 +141,16 @@ it for each project, so that it links to the APIs of the release it describes
 
 Only {e repairable} references count. A reference into a dependency the site does
 not host ([Stdlib], [Ppxlib]) is expected and nothing here can fix it, as is a
-project's reference to one of its own modules it does not publish, and as is the
-value or type name a signature odoc could not reach leaves on an API page ([key],
-[elt] in an applied [Map.Make]); those are counted apart, on one line. What is
-reported is a page reference by its path (a missing entry in [(hosted …)], or a
-wrong page name), a page or section of this project that leads nowhere, and a
-module reference into a project the tables cover. A library's index page is
-skipped entirely: it repeats each module's synopsis, and odoc resolves the
-references of a synopsis on the module's own page, not in the copy. In an [.mli]
+project's reference to one of its own modules it does not publish, and as is what
+a signature of another package brings to an API page (a reference to a page of that
+package, or to a value or type odoc could not reach: [key], [elt] in an applied
+[Map.Make]); those are counted apart, on one line. What is reported is a page
+reference by its path (a missing entry in [(hosted …)], or a wrong page name), a
+page or section of this project that leads nowhere, and a module reference into a
+project the tables cover. On an API page, a page reference is reported only if it
+names this project or one of its manual pages. The synopses in a list of modules
+are skipped: odoc resolves their references on the module's own page, not in the
+copy. In an [.mli]
 doc comment, a dead reference with no label is not reported: odoc renders it like
 inline code.
 

@@ -22,9 +22,10 @@ val strip_ref_marks : string -> string
     for the next pass and for {!unresolved}: strip what is left at the end. *)
 
 val unresolved : string -> string list
-(** [unresolved page] is the references left dead in [page], outside [<pre>]
-    blocks, as odoc prints them, in page order: the [xref-unresolved] spans, and
-    the bare [<code>] that follow a sentinel. *)
+(** [unresolved page] is the references left dead in [page], as odoc prints them,
+    in page order: the [xref-unresolved] spans, and the bare [<code>] that follow a
+    sentinel. Those in a [<pre>] block or in the synopses of a list of modules,
+    which odoc resolves on the module's own page only, are left out. *)
 
 val html :
    siblings:(string * string list) list
@@ -70,13 +71,15 @@ val is_ours :
     whose spans are expected and cannot be repaired locally ([Stdlib],
     [Ppxlib]). Ours are:
 
-    - a page reference by its path, in this project ([./intro]) or another
-      ([/eliom/intro]): if its package is missing from [hosted], the table is
-      what is wrong;
-    - a lowercase head, when the page holding it is a manual one ([in_api] is
-      false) or when it names one of [pages], this build's manual pages: a page
-      or section of this project that leads nowhere. A lowercase head on an API
-      page otherwise names a value or type of a signature odoc could not reach,
+    - on a manual page ([in_api] is false), a page or section of this project that
+      leads nowhere: a lowercase head ([intro.scope]) or a path in the current
+      package ([./intro], [//intro]); and a page of a package it names
+      ([/eliom/intro]): if the package is missing from [hosted], the table is what
+      is wrong;
+    - on an API page, a page of [self] ([/demo/intro]), or a reference that names
+      one of [pages], this build's manual pages (their paths, without the
+      extension). Any other one comes from an included signature of another
+      package: a page of that package, or a value or type odoc could not reach,
       typically what the standard library's functors document ([key], [elt] in an
       applied [Map.Make]), which no change here can fix;
     - a module reference the tables cover, except into [self]: a project's

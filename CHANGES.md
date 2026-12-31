@@ -139,6 +139,9 @@ Cross-project references:
 - A reference without a label (`{!Ot.Spinner}`) to a module or a page of another
   project becomes a link in an `.mld` page. odoc renders it like inline code when
   it cannot resolve it, so it used to stay as text.
+- A link to another project keeps the class and the attributes that
+  `{%wodoc:@ …%}` gives to the reference, as a link made by odoc does.
+- `wodoc resolve-refs` accepts `--sibling` and `--hosted` together.
 - `{!/eliom.client/Eliom.Client}`, odoc's syntax to name a library, links to that
   library of a `multilib` project. Without it, the link goes to the server library
   from a manual page. In a `subdir` project, it reaches the modules not named
@@ -169,12 +172,13 @@ Cross-project references:
   behind) and `wodoc build --strict-refs` makes that a build failure, for a doc
   CI to catch it at the source. References into a dependency the site does not
   host (`Stdlib`, `Ppxlib`), a project's references to its own unpublished
-  modules, and the value or type names a signature odoc could not reach leaves
-  behind on API pages (`key`, `elt` in an applied `Map.Make`) are counted apart:
-  expected, and not repairable there. A library's index page is skipped: it repeats
-  each module's synopsis, and odoc resolves the references in the module's own page,
-  not in those copies. A dead reference without a label is reported too, except in
-  an `.mli` doc comment, where nothing tells it from inline code.
+  modules, and those that a signature of another package brings to an API page (to
+  a page of that package, or to a name odoc could not reach: `key`, `elt` in an
+  applied `Map.Make`) are counted apart: expected, and not repairable there. The
+  synopses in a list of modules are skipped: odoc resolves their references on the
+  module's own page, not in those copies. A dead reference without a label is
+  reported too, except in an `.mli` doc comment, where nothing tells it from inline
+  code.
 
 API variants:
 

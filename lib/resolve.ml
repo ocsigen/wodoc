@@ -201,6 +201,7 @@ type unresolved =
   ; path : string (* as odoc prints it, without the library *)
   ; library : string option (* the one the reference names *)
   ; label : string (* what the page shows, as HTML *)
+  ; attributes : string (* those the [@] directive gives it, as HTML *)
   ; stop : int (* the index just past it in the page *) }
 
 (* The library that the reference [path] names, and the path below it. odoc prints
@@ -217,11 +218,12 @@ let split_reference mark path =
 
 (* the start or the end of a link, the start of a [<pre>] block, or where an
    unresolved reference may start: the groups of [optional_mark], then 5: the
-   tag, 7: the title of a span, 8: the attributes of a [<code>] *)
+   tag, 6, 8 and 9: the classes odoc does not put, the title and the other
+   attributes of a span, 10: the attributes of a [<code>] *)
 let unresolved_re =
   Str.regexp
     ("</?a[ \t\n>]\\|<pre[ \t\n>]\\|" ^ optional_mark
-   ^ "<\\(span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?\\|code\\([ \t\n][^>]*\\)?\\)>"
+   ^ "<\\(span class=\"xref-unresolved\\([^\"]*\\)\"\\( title=\"\\([^\"]*\\)\"\\)?\\([^>]*\\)\\|code\\([ \t\n][^>]*\\)?\\)>"
     )
 
 (* The index of the [</span>] that closes a span whose content starts at [i]:
@@ -251,22 +253,30 @@ let trailing_members = Str.regexp "\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
 let unresolved_at s =
   let start = Str.match_end () in
   let marked = group 1 s <> "" and mark = group 2 s and lib = group 4 s in
-  let title = String.trim (group 7 s) and attributes = group 8 s in
+  let title = String.trim (group 8 s) and attributes = group 10 s in
+  let classes = String.trim (group 6 s) and others = group 9 s in
   if String.starts_with ~prefix:"code" (group 5 s)
   then
     (* the [@] directive can style a reference: its [<code>] has attributes *)
     if (marked || attributes = "") && Str.string_match code_text s start
     then
       let text = Str.matched_group 1 s and stop = Str.match_end () in
-      let label = "<code" ^ attributes ^ ">" ^ text ^ "</code>" in
+      let label = "<code>" ^ text ^ "</code>" in
       if marked
       then
         let own_kind, path = split_kind text in
         let kind = if own_kind <> "" then own_kind else mark in
         let library, path = split_reference lib path in
-        Some {shape = Bare; kind; path; library; label; stop}
+        Some {shape = Bare; kind; path; library; label; attributes; stop}
       else
-        Some {shape = Code; kind = ""; path = text; library = None; label; stop}
+        Some
+          { shape = Code
+          ; kind = ""
+          ; path = text
+          ; library = None
+          ; label
+          ; attributes
+          ; stop }
     else None
   else
     Option.map
@@ -290,7 +300,11 @@ let unresolved_at s =
          in
          let library, path = split_reference lib path in
          let stop = after + String.length trailing in
-         {shape = Path; kind; path; library; label; stop})
+         let attributes =
+           (if classes = "" then "" else Printf.sprintf " class=\"%s\"" classes)
+           ^ others
+         in
+         {shape = Path; kind; path; library; label; attributes; stop})
       (closing_span s start)
 
 type token =
@@ -337,12 +351,28 @@ let link_unresolved url s =
        | Reference r -> (
          match url r with
          | None -> verbatim tag_end
-         | Some _ when !in_link -> r.label, r.stop
+         | Some _ when !in_link ->
+             ( (if r.attributes = ""
+                then r.label
+                else Printf.sprintf "<span%s>%s</span>" r.attributes r.label)
+             , r.stop )
          | Some url ->
-             Printf.sprintf "<a href=\"%s\">%s</a>" url r.label, r.stop))
+             ( Printf.sprintf "<a href=\"%s\"%s>%s</a>" url r.attributes r.label
+             , r.stop )))
     s
 
+(* A list of modules shows a copy of each one's synopsis, and odoc does not
+   resolve the references in the copy: the module's own page does. *)
+let without_synopses =
+  let synopsis = Str.regexp_string "<span class=\"synopsis\">" in
+  substitute synopsis (fun s ->
+    let start = Str.match_end () in
+    match closing_span s start with
+    | Some close -> "", close + String.length "</span>"
+    | None -> "", start)
+
 let unresolved page =
+  let page = without_synopses page in
   let rec go acc i =
     match Str.search_forward unresolved_re page i with
     | exception Not_found -> List.rev acc
@@ -505,6 +535,15 @@ let fix_resolved hosted relroot version side s =
        | _ -> m0)
     s
 
+(* The path of a page and the anchor of the section it ends with, if any:
+   [guide/intro.scope] is [("guide/intro", "#scope")]. *)
+let split_section path =
+  match String.rindex_opt path '.' with
+  | Some i ->
+      ( String.sub path 0 i
+      , "#" ^ String.sub path (i + 1) (String.length path - i - 1) )
+  | None -> path, ""
+
 (* A cross-package PAGE reference [{!/pkg/page-x}] that odoc could not resolve
    renders as ["/pkg/path"] (leading '/', the
    "page-" prefix dropped, '/'-separated sub-pages, an optional ".section"
@@ -515,14 +554,7 @@ let page_link hosted relroot version raw =
     match find_hosted hosted pkg with
     | None -> None
     | Some (dir, layout, _) ->
-        let path = String.concat "/" rest in
-        let file, anchor =
-          match String.rindex_opt path '.' with
-          | Some i ->
-              ( String.sub path 0 i
-              , "#" ^ String.sub path (i + 1) (String.length path - i - 1) )
-          | None -> path, ""
-        in
+        let file, anchor = split_section (String.concat "/" rest) in
         Some
           (hosted_page_url relroot version dir layout pkg
              (file ^ ".html" ^ anchor)))
@@ -610,15 +642,17 @@ let dep_url hosted relroot version side self r =
 (* Is this unresolved reference a defect of OUR documentation, as opposed to one
    into a dependency we do not host, which is expected and unfixable here?
    Ours are:
-   - a page reference by its path, in this project ([./intro]) or another
-     ([/eliom/intro]): if its package is missing from the table, the table is
-     what is wrong;
-   - a lowercase head on a MANUAL page: a page or section of this project that
-     leads nowhere ([server-services.scope]). On an API page, only one naming a
-     manual page of this build ([page-"ppx"] referenced from another package):
-     otherwise it names a value or type of a signature odoc could not reach,
-     typically one the standard library's functors document ([key], [elt] in an
-     applied [Map.Make]), which is not ours to fix;
+   - on a MANUAL page, a page or section of this project that leads nowhere: a
+     lowercase head ([server-services.scope]) or a path ([./intro], [//intro]);
+     and a page of a package it names ([/eliom/intro]): if the package is missing
+     from the table, the table is what is wrong;
+   - on an API page, a reference may come from a signature of another package,
+     included here. A path is then relative to that package, and a lowercase
+     head names a value or type odoc could not reach, typically one the standard
+     library's functors document ([key], [elt] in an applied [Map.Make]): not ours
+     to fix. So only a reference that names this project ([/demo/intro]) or one
+     of its manual pages ([page-"ppx"], [//guide/page-intro]) is ours. Every
+     package has an [index]: that name alone tells nothing;
    - a module reference into a project the tables cover, EXCEPT this project's
      own: a reference to a module it does not publish is deliberately left as
      text, not a defect to report on every build. One that names its library
@@ -630,6 +664,12 @@ let is_ours ~hosted ~siblings ~self ~in_api ~pages raw =
     | Some (pkg, _) -> pkg <> self
     | None -> List.mem_assoc head siblings
   in
+  let is_page name =
+    name <> "index"
+    && List.exists
+         (fun p -> p = name || String.ends_with ~suffix:("/" ^ name) p)
+         pages
+  in
   let _, path = split_kind raw in
   match split_root path with
   | Some (lib, path) when is_upper path.[0] -> (
@@ -638,11 +678,16 @@ let is_ours ~hosted ~siblings ~self ~in_api ~pages raw =
       match components path with
       | head :: _ -> covered hosted head
       | [] -> false)
-  | _ when String.length path > 1 && (path.[0] = '/' || path.[0] = '.') -> true
-  | _ -> (
+  | Some (pkg, _) -> (not in_api) || pkg = self
+  | None when path <> "" && (path.[0] = '/' || path.[0] = '.') ->
+      let segs = String.split_on_char '/' path in
+      let segs = List.filter (fun d -> not (List.mem d [""; "."; ".."])) segs in
+      let page, _ = split_section (String.concat "/" segs) in
+      (not in_api) || is_page page
+  | None -> (
     match components path with
     | [] -> false
-    | head :: _ when is_lower head.[0] -> (not in_api) || List.mem head pages
+    | head :: _ when is_lower head.[0] -> (not in_api) || is_page head
     | head :: _ -> covered (hosted_head hosted head) head)
 
 let deps ~hosted ~relroot ~version ~side ~self s =

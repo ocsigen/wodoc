@@ -36,8 +36,9 @@ val string : string -> string
     of the form [/LIBRARY/Module]. An uppercase letter tells a module from a page:
     a page named so has to be tagged ([{!/eliom/page-README}]). A [{!modules:...}]
     list gets no marker.
-    References in code, verbatim, math, raw markup and inline code
-    are left alone, as is the rest of [s]. [string] is idempotent: a marker
+    References in code, verbatim, math, raw markup, inline code, the alternative
+    text of a media element and the text of [@author], [@since], [@version] and
+    [@canonical] are left alone, as is the rest of [s]. [string] is idempotent: a marker
     already in place is not doubled. *)
 
 val tree : string -> unit

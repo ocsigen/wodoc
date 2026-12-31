@@ -18,6 +18,27 @@ reference, to tell them apart. A list of modules is not a reference:
   {!modules: Ot.Spinner Ot.Popup}
   $ wodoc preprocess once.mld | diff once.mld -
 
+No marker where odoc reads plain text and would show it: the alternative text of an
+image, and the tags that hold a text rather than a description:
+
+  $ cat > text.mld <<'XEOF'
+  > {{image!x.png}Alt {!Ot.Tip} and {{!Ot.Tip.type-t}tip}} then {!Ot.Tip}
+  > {{video:https://example.org/x.mp4}Alt {b {!Ot.Tip}}} then {!Ot.Tip}
+  > Write to me@author or {!Ot.Tip}
+  > @author Me {!Ot.Tip}
+  > @since 1.0 {!Ot.Tip}
+  > @version 1.0 {!Ot.Tip}
+  > @return a {!Ot.Tip}
+  > XEOF
+  $ wodoc preprocess text.mld
+  {{image!x.png}Alt {!Ot.Tip} and {{!Ot.Tip.type-t}tip}} then {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+  {{video:https://example.org/x.mp4}Alt {b {!Ot.Tip}}} then {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+  Write to me@author or {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+  @author Me {!Ot.Tip}
+  @since 1.0 {!Ot.Tip}
+  @version 1.0 {!Ot.Tip}
+  @return a {%html:<!--wodoc:ref-->%}{!Ot.Tip}
+
 The rendering pass passes it to the resolver:
 
   $ cat > odoc.html <<'XEOF'
@@ -49,6 +70,9 @@ the site does not host stays as it is:
   > <!--wodoc-ref:--><code>Stdlib.List</code>
   > <a href="x.html">In a link: <!--wodoc-ref:--><code>Ot.Spinner</code></a>
   > <!--wodoc-ref:--><code class="styled">Ot.Spinner</code> <code class="styled">Ot.Spinner</code>
+  > <span class="xref-unresolved styled big" title="Ot.Spinner" id="spin">spinner</span>
+  > <a href="x.html"><span class="xref-unresolved styled" title="Ot.Spinner">spinner</span></a>
+  > <span class="xref-unresolved styled" title="Stdlib.List" id="list">list</span>
   > XEOF
   <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html"><code>Ot.Spinner</code></a>
   <code>Ot.Spinner</code>
@@ -58,9 +82,12 @@ the site does not host stays as it is:
   Eliom.Bus.create</code></a>
   <a href="../../lwt/latest/lwt/Lwt/index.html#val-(&gt;&gt;=)"><code>Lwt.((&gt;&gt;=))</code></a>
   <a href="../../eliom/latest/intro.html"><code>/eliom/intro</code></a>
-  <!--wodoc-ref:--><code>Stdlib.List</code>
+  <code>Stdlib.List</code>
   <a href="x.html">In a link: <code>Ot.Spinner</code></a>
-  <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html"><code class="styled">Ot.Spinner</code></a> <code class="styled">Ot.Spinner</code>
+  <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html" class="styled"><code>Ot.Spinner</code></a> <code class="styled">Ot.Spinner</code>
+  <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html" class="styled big" id="spin">spinner</a>
+  <a href="x.html"><span class="styled">spinner</span></a>
+  <span class="xref-unresolved styled" title="Stdlib.List" id="list">list</span>
 
 A whole build: the reference is a link wherever it stands (but in the list of the
 page's sections, whose entries are links already), inline code is not, and no
@@ -78,7 +105,8 @@ marker is left in the page or in its Markdown twin.
   >    |---|
   >    | {!Ot.Popup} | }
   > 
-  > Inline code: [Ot.Drawer]. Styled: {%wodoc:@ class=k%}{!Ot.Form}.
+  > Inline code: [Ot.Drawer]. Styled: {%wodoc:@ class=k%}{!Ot.Form},
+  > {%wodoc:@ class=k id=form%}{{!Ot.Form}forms}.
   > XEOF
   $ cat > doc/wodoc <<'XEOF'
   > (project demo)
@@ -97,7 +125,9 @@ marker is left in the page or in its Markdown twin.
   <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Tip/index.html"><code>Ot.Tip</code>
   <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Popup/index.html"><code>Ot.Popup</code>
   <code>Ot.Drawer</code>
-  <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Form/index.html"><code class="k">Ot.Form</code>
+  <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Form/index.html" class="k"><code>Ot.Form</code>
+  $ grep -oE '<a [^>]*>forms' site/dev/intro.html
+  <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Form/index.html" class="k" id="form">forms
   $ grep -c 'wodoc-ref\|wodoc:ref' site/dev/intro.html site/dev/intro.md
   site/dev/intro.html:0
   site/dev/intro.md:0
