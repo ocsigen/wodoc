@@ -62,7 +62,7 @@ name of no package announces (`Lwt_unix`):
   <a href="../../lwt/latest/lwt/Lwt_unix/index.html#val-sleep"><code>Lwt_unix.sleep</code></a>
   <a href="../../js_of_ocaml/latest/js_of_ocaml-lwt/Js_of_ocaml_lwt/Lwt_js_events/index.html"><code>Js_of_ocaml_lwt.Lwt_js_events</code></a>
   <a href="../../ocsigenserver/latest/Ocsigen_base/Cache/index.html"><code>Ocsigen_base.Cache</code></a>
-  <!--wodoc-ref:/ppxlib.ast--><code>Ppxlib_ast</code>
+  <code>Ppxlib_ast</code>
   $ sh resolve.sh --side client < lib.html | sed -n 3p
   <a href="../../eliom/latest/eliom.server/Eliom/Client/index.html"><code>Eliom.Client</code></a>
 
@@ -89,7 +89,7 @@ library from the address: only the marker still knows it.
   > XEOF
   <a href="../../eliom/latest/eliom.client/Eliom/Client/index.html#val-onload"><code>Eliom.Client.onload</code></a>
   <a href="../../eliom/latest/eliom.server/Eliom/Service/index.html"><code>Eliom.Service</code></a>
-  <!--wodoc-ref:/eliom.client--><a href="https://ocaml.org/p/tyxml/4.6.0/doc/Html_types/index.html">types</a>
+  <a href="https://ocaml.org/p/tyxml/4.6.0/doc/Html_types/index.html">types</a>
 
 A sibling package can be named too:
 

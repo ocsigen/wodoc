@@ -82,7 +82,7 @@ the site does not host stays as it is:
   Eliom.Bus.create</code></a>
   <a href="../../lwt/latest/lwt/Lwt/index.html#val-(&gt;&gt;=)"><code>Lwt.((&gt;&gt;=))</code></a>
   <a href="../../eliom/latest/intro.html"><code>/eliom/intro</code></a>
-  <!--wodoc-ref:--><code>Stdlib.List</code>
+  <code>Stdlib.List</code>
   <a href="x.html">In a link: <code>Ot.Spinner</code></a>
   <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html" class="styled"><code>Ot.Spinner</code></a> <code class="styled">Ot.Spinner</code>
   <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html" class="styled big" id="spin">spinner</a>

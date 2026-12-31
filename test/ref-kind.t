@@ -71,8 +71,8 @@ rendering pass turns it into a sentinel for the resolver:
   <p>A <!--wodoc-ref:type--><span class="xref-unresolved" title="Eliom.Form.param">type</span>.</p>
 
 The resolver uses the kind for the anchor. Without a sentinel, a lowercase name
-is still taken for a value. A sentinel left unused stays in the page; the build
-strips them all once both resolver passes are done:
+is still taken for a value. The pass across projects is the last one: it removes the
+sentinels it did not use.
 
   $ cat > deps.html <<'EOF'
   > <!--wodoc-ref:type--><span class="xref-unresolved" title="Eliom.Form.param">param</span>
@@ -88,7 +88,7 @@ strips them all once both resolver passes are done:
   <a href="../../eliom/latest/eliom.server/Eliom/Form/index.html#val-input">input</a>
   <a href="../../eliom/latest/eliom.server/Eliom/Common/index.html#exception-Eliom_404">404</a>
   <a href="../../eliom/latest/eliom.server/Eliom/Form/index.html#val-param">no sentinel</a>
-  <!--wodoc-ref:type--><span class="xref-unresolved" title="Nothosted.t">other</span>
+  <span class="xref-unresolved" title="Nothosted.t">other</span>
 
 The same holds for a sibling package, whether odoc rendered the reference as a
 span (it had a label) or as bare code (it had none):
@@ -104,6 +104,30 @@ span (it had a label) or as bare code (it had none):
   <a href="../lwt_react/Lwt_react/S/index.html#type-t">t</a>
   <a href="../lwt_react/Lwt_react/S/index.html#type-u"><code>Lwt_react.S.u</code></a>
   <a href="../lwt_react/Lwt_react/S/index.html#val-v"><code>Lwt_react.S.v</code></a>
+
+A pass across siblings only leaves the other sentinels to the next one. Both passes
+can run at once:
+
+  $ cat > both.html <<'EOF'
+  > <!--wodoc-ref:type--><code>Lwt_react.S.t</code>
+  > <!--wodoc-ref:type--><code>Eliom.Form.param</code>
+  > <!--wodoc-ref:type--><code>Nothosted.t</code>
+  > EOF
+  $ cp both.html one.html
+  $ siblings='--base .. --sibling Lwt_react=lwt_react/Lwt_react'
+  $ hosted='--relroot ../.. --self tuto --hosted eliom=eliom:multilib:Eliom'
+  $ wodoc resolve-refs $siblings one.html
+  $ cat one.html
+  <a href="../lwt_react/Lwt_react/S/index.html#type-t"><code>Lwt_react.S.t</code></a>
+  <!--wodoc-ref:type--><code>Eliom.Form.param</code>
+  <!--wodoc-ref:type--><code>Nothosted.t</code>
+  $ wodoc resolve-refs $hosted one.html
+  $ wodoc resolve-refs $siblings $hosted both.html
+  $ diff one.html both.html
+  $ cat both.html
+  <a href="../lwt_react/Lwt_react/S/index.html#type-t"><code>Lwt_react.S.t</code></a>
+  <a href="../../eliom/latest/eliom.server/Eliom/Form/index.html#type-param"><code>Eliom.Form.param</code></a>
+  <code>Nothosted.t</code>
 
 A path odoc could not resolve in code (a type expression, the right-hand side
 of a type definition) renders as a span without a title: only its unresolved

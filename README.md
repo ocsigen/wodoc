@@ -221,8 +221,8 @@ wodoc nav  --api <indexdoc> --base <b> --lib <l> [--wrapper <W>] [--skip-title <
 
 wodoc resolve-refs --base <b> --sibling <Mod=seg/..> [..] <file>..
                    | --hosted <pkg=dir:multi:wrapper> --relroot <r> --side <s> [..]
-    link references odoc left dead, across packages (--sibling) or across hosted
-    projects (--hosted); rewrites files in place
+    link references odoc left dead, across packages (--sibling), across hosted
+    projects (--hosted), or both; rewrites files in place
 
 wodoc convert <file.wiki>
     best-effort wikicréole -> .mld converter to migrate an existing manual

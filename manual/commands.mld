@@ -89,7 +89,12 @@ cross-PROJECT references to another hosted Ocsigen project (both resolved
 ocaml.org dep links and unresolved references), relative to [--relroot]; [--self]
 keeps the project's own leftover refs as text. [--version] is the target's version
 directory, [latest] by default. [wodoc build] passes [dev] for a [dev] manual, so
-a development doc links against development APIs. See {!Wodoc.Resolve}.
+a development doc links against development APIs. Given both, the command links the
+siblings first, as [wodoc build] does. See {!Wodoc.Resolve}.
+
+The comments [<!--wodoc-ref:…-->] that [wodoc render] and [wodoc assemble] leave in
+the page are for these passes. [--hosted] comes last and removes them. A page that
+does not go through it keeps them; they do not show.
 
 {1 [wodoc convert]}
 

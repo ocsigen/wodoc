@@ -141,6 +141,7 @@ Cross-project references:
   it cannot resolve it, so it used to stay as text.
 - A link to another project keeps the class and the attributes that
   `{%wodoc:@ …%}` gives to the reference, as a link made by odoc does.
+- `wodoc resolve-refs` accepts `--sibling` and `--hosted` together.
 - `{!/eliom.client/Eliom.Client}`, odoc's syntax to name a library, links to that
   library of a `multilib` project. Without it, the link goes to the server library
   from a manual page. In a `subdir` project, it reaches the modules not named

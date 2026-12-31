@@ -294,8 +294,8 @@ let () =
       | _ -> usage ())
   | _ :: "resolve-refs" :: args ->
       (* rewrites the given files IN PLACE (like the resolve-*.py scripts).
-         --hosted selects cross-PROJECT mode (resolve-deps.py); otherwise
-         --sibling selects cross-PACKAGE mode (resolve-siblings.py). *)
+         --sibling links across PACKAGES (resolve-siblings.py), then --hosted
+         across PROJECTS (resolve-deps.py), as [wodoc build] does. *)
       let flags, files = parse_args args in
       let base = Option.value ~default:"" (List.assoc_opt "base" flags) in
       let hosted =
@@ -316,9 +316,29 @@ let () =
                | _ -> None)
           flags
       in
-      let transform =
-        if hosted <> []
-        then
+      let siblings =
+        List.filter_map
+          (fun (k, v) ->
+             if k <> "sibling"
+             then None
+             else
+               match split_pair v with
+               | None -> None
+               | Some (m, path) ->
+                   Some
+                     ( m
+                     , List.filter
+                         (fun s -> s <> "")
+                         (String.split_on_char '/' path) ))
+          flags
+      in
+      let link_siblings page =
+        if siblings = [] then page else Wodoc.Resolve.html ~siblings ~base page
+      in
+      let link_hosted =
+        if hosted = []
+        then Fun.id
+        else
           let relroot =
             Option.value ~default:base (List.assoc_opt "relroot" flags)
           in
@@ -327,32 +347,16 @@ let () =
           in
           let side = Option.value ~default:"" (List.assoc_opt "side" flags) in
           let self = Option.value ~default:"" (List.assoc_opt "self" flags) in
-          Wodoc.Resolve.deps ~hosted ~relroot
-            ~version:(fun _ -> version)
-            ~side ~self
-        else
-          let siblings =
-            List.filter_map
-              (fun (k, v) ->
-                 if k <> "sibling"
-                 then None
-                 else
-                   match split_pair v with
-                   | None -> None
-                   | Some (m, path) ->
-                       Some
-                         ( m
-                         , List.filter
-                             (fun s -> s <> "")
-                             (String.split_on_char '/' path) ))
-              flags
-          in
-          Wodoc.Resolve.html ~siblings ~base
+          fun page ->
+            Wodoc.Resolve.deps ~hosted ~relroot
+              ~version:(fun _ -> version)
+              ~side ~self page
+            |> Wodoc.Resolve.strip_ref_marks
       in
       List.iter
         (fun f ->
            let src = read_file f in
-           let out = transform src in
+           let out = link_hosted (link_siblings src) in
            if out <> src
            then (
              let oc = open_out_bin f in
