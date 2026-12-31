@@ -18,20 +18,27 @@ let kind_of_tag = function
   | "exception" -> Some "exception"
   | _ -> None
 
-(* The anchor kind of a reference target: odoc anchors these members as
-   [#type-t], [#val-x], [#exception-E]. The kind is the tag of the last
-   component ([M.type-t], [type-t]), or the old-style prefix of the whole
-   target ([type:M.t]). [None] for an untagged target, or a tag that names no
-   such member (a module, a page, a section). *)
-let anchor_kind target =
+(* [type:M.t] split into its old-style prefix [type] and [M.t] *)
+let old_style_prefix target =
   match String.index_opt target ':' with
   | Some i
     when i > 0
          && String.for_all
               (fun c -> c >= 'a' && c <= 'z')
               (String.sub target 0 i) ->
-      kind_of_tag (String.sub target 0 i)
-  | _ -> (
+      ( Some (String.sub target 0 i)
+      , String.sub target (i + 1) (String.length target - i - 1) )
+  | _ -> None, target
+
+(* The anchor kind of a reference target: odoc anchors these members as
+   [#type-t], [#val-x], [#exception-E]. The kind is the tag of the last
+   component ([M.type-t], [type-t]), or the old-style prefix of the whole
+   target ([type:M.t]). [None] for an untagged target, or a tag that names no
+   such member (a module, a page, a section). *)
+let anchor_kind target =
+  match old_style_prefix target with
+  | Some prefix, _ -> kind_of_tag prefix
+  | None, _ -> (
       (* the dots of an operator name ([val-(+.)]) do not separate components *)
       let stop =
         match String.index_opt target '(' with
@@ -47,17 +54,34 @@ let anchor_kind target =
       | None -> None
       | Some i -> kind_of_tag (String.sub last 0 i))
 
+(* The library a reference target names ([eliom.client] in
+   [/eliom.client/Eliom.Client]), or [None]. Such a path leads to a module, where
+   [/eliom/page-intro] and [/eliom/Guides/page-intro] lead to manual pages. *)
+let library target =
+  match String.split_on_char '/' (snd (old_style_prefix target)) with
+  | "" :: lib :: (head :: _ as path)
+    when head <> ""
+         && ((head.[0] >= 'A' && head.[0] <= 'Z')
+            || String.starts_with ~prefix:"module-" head)
+         && (not (List.exists (String.starts_with ~prefix:"page-") path))
+         && Resolve.is_ref_mark ("/" ^ lib) ->
+      Some lib
+  | _ -> None
+
 (* What {!Resolve} needs to know of a reference and cannot read in odoc's HTML:
-   the kind of its target and, for one with no label, that it is a reference at
-   all. [None] when odoc's HTML is enough. *)
+   the kind of its target, the library it names, and, for one with no label,
+   that it is a reference at all. [None] when odoc's HTML is enough. *)
 let ref_marker ~label target =
   if String.starts_with ~prefix:"modules:" target
   then None (* a list of modules *)
   else
-    match anchor_kind target with
-    | None when label -> None
-    | None -> Some "{%html:<!--wodoc:ref-->%}"
-    | Some kind -> Some ("{%html:<!--wodoc:ref " ^ kind ^ "-->%}")
+    match anchor_kind target, library target with
+    | None, None when label -> None
+    | kind, lib ->
+        let word = function Some w -> " " ^ w | None -> "" in
+        Some
+          (Printf.sprintf "{%%html:<!--wodoc:ref%s%s-->%%}" (word kind)
+             (word (Option.map (fun l -> "/" ^ l) lib)))
 
 let is_space = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
 

@@ -13,7 +13,7 @@ val html_escape : string -> string
 
 val is_ref_mark : string -> bool
 (** [is_ref_mark s] is whether [s] is what {!Preprocess} says of a reference in
-    its marker: a kind or nothing. *)
+    its marker: a kind, a library ([/eliom.client]), both or nothing. *)
 
 val strip_ref_marks : string -> string
 (** [strip_ref_marks page] removes the [<!--wodoc-ref:…-->] sentinels that
@@ -80,7 +80,8 @@ val is_ours :
       typically what the standard library's functors document ([key], [elt] in an
       applied [Map.Make]), which no change here can fix;
     - a module reference the tables cover, except into [self]: a project's
-      reference to a module it does not publish is deliberately left as text. *)
+      reference to a module it does not publish is deliberately left as text.
+      The same goes for one that names its library ([/ppxlib/Ppxlib]). *)
 
 val deps :
    hosted:(string * (string * layout * string)) list
@@ -102,8 +103,9 @@ val deps :
     in [dir] (["latest"], ["dev"] so that a development manual documents
     against development APIs, or the release an older manual describes);
     [side] is ["server"]/["client"]/[""] (a sided target with no side falls
-    back to its server library); [self] is the package being documented (its
-    own leftover refs are kept as text). A reference in the label of a link
+    back to its server library), unless the reference names its library, as
+    [{!/eliom.client/Eliom.Client}] does; [self] is the package being documented
+    (its own leftover refs are kept as text). A reference in the label of a link
     or in a [<pre>] block is only text. The OCaml port of [resolve-deps.py].
     As in {!html}, a [<!--wodoc-ref:KIND-->] sentinel gives the kind of the
     reference it precedes, hence its anchor ([#type-t] rather than

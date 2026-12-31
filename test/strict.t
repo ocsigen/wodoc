@@ -18,7 +18,8 @@ counted apart: they are expected, and no change here can repair them.
   > Back to {!page-"intro"}; see also {{!page-"gone"}the missing page}
   > and {{!Stdlib.List}the standard library}.
   > See {!page-"lost"}, {{!page-"gone2"}[code]} and {{!/nopkg/page-x}a package
-  > missing from the table}. Inline code is not a reference: [page].
+  > missing from the table}. Inline code is not a reference: [page]. Naming the
+  > library changes nothing: {!/ppxlib/Ppxlib.Ast}, {!/demo.client/Demo.Hidden}.
   > {{files/shot.png|a screenshot}}
   > XEOF
   $ cat > doc/wodoc <<'XEOF'
@@ -35,7 +36,7 @@ counted apart: they are expected, and no change here can repair them.
   wodoc: 1 leftover wikicréole image in 1 page (--strict-refs makes this fatal)
   wodoc: details.html: unresolved reference: gone, lost, gone2, /nopkg/x
   wodoc: 4 unresolved references in 1 page (--strict-refs makes this fatal)
-  wodoc: 1 reference into a dependency this site does not host in 1 page
+  wodoc: 3 references into dependencies this site does not host in 1 page
 
 Mutual references resolve: `odoc link` is run over every compiled page, not one
 page at a time, which would leave each reference to a not-yet-compiled page dead

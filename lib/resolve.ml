@@ -132,19 +132,33 @@ let sibling_url siblings base kind path =
       Some (base ^ "/" ^ String.concat "/" segs ^ "/index.html" ^ anchor)
   | _ -> None
 
+(* A path that names a library or a package ([/eliom.client/Eliom.Client],
+   [/eliom/intro]) split into that name and the rest *)
+let split_root path =
+  if not (String.starts_with ~prefix:"/" path)
+  then None
+  else
+    match String.index_from_opt path 1 '/' with
+    | Some i when i > 1 && i + 1 < String.length path ->
+        Some
+          ( String.sub path 1 (i - 1)
+          , String.sub path (i + 1) (String.length path - i - 1) )
+    | _ -> None
+
 (* ---- Unresolved references in odoc's HTML ---- *)
 
 (* The sentinel {!Render} leaves right before a reference whose source says more
    than odoc's HTML does ({!Preprocess}): the kind of its target, which odoc drops
-   from an unresolved reference. It is optional: before a [<code>], the sentinel
-   alone tells a reference from inline code. *)
-let mark_content = "\\([a-z]*\\)"
+   from an unresolved reference, and the library it names, which odoc_driver
+   drops from the address of a resolved one. Both are optional: before a
+   [<code>], the sentinel alone tells a reference from inline code. *)
+let mark_content = "\\([a-z]*\\)\\( ?/\\([A-Za-z0-9_.-]+\\)\\)?"
 
 let is_ref_mark s =
   Str.string_match (Str.regexp mark_content) s 0
   && Str.match_end () = String.length s
 
-(* groups 1 and 2: the sentinel and its kind *)
+(* groups 1 to 4: the sentinel, its kind, and (in 4) its library *)
 let optional_mark = "\\(<!--wodoc-ref:" ^ mark_content ^ "-->\\)?"
 
 let strip_ref_marks s =
@@ -184,13 +198,26 @@ type shape =
 type unresolved =
   { shape : shape
   ; kind : string (* "" if unknown *)
-  ; path : string (* as odoc prints it *)
+  ; path : string (* as odoc prints it, without the library *)
+  ; library : string option (* the one the reference names *)
   ; label : string (* what the page shows, as HTML *)
   ; stop : int (* the index just past it in the page *) }
 
+(* The library that the reference [path] names, and the path below it. odoc prints
+   alike a module below a library ([/lwt/Lwt]) and a page of a package
+   ([/lwt/README]). In an [.mld], the sentinel gives the library [mark] of the
+   first one, which {!Render} takes out of the text. In an [.mli], only a dot
+   tells: no package has one in its name. *)
+let split_reference mark path =
+  match split_root path with
+  | Some (lib, path) when lib = mark || String.contains lib '.' ->
+      Some lib, path
+  | None when mark <> "" -> Some mark, path
+  | _ -> None, path
+
 (* the start or the end of a link, the start of a [<pre>] block, or where an
-   unresolved reference may start: the groups of [optional_mark], then 3: the
-   tag, 5: the title of a span, 6: the attributes of a [<code>] *)
+   unresolved reference may start: the groups of [optional_mark], then 5: the
+   tag, 7: the title of a span, 8: the attributes of a [<code>] *)
 let unresolved_re =
   Str.regexp
     ("</?a[ \t\n>]\\|<pre[ \t\n>]\\|" ^ optional_mark
@@ -223,9 +250,9 @@ let trailing_members = Str.regexp "\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
    members that follow are plain text: they belong to the reference. *)
 let unresolved_at s =
   let start = Str.match_end () in
-  let marked = group 1 s <> "" and mark = group 2 s in
-  let title = String.trim (group 5 s) and attributes = group 6 s in
-  if String.starts_with ~prefix:"code" (group 3 s)
+  let marked = group 1 s <> "" and mark = group 2 s and lib = group 4 s in
+  let title = String.trim (group 7 s) and attributes = group 8 s in
+  if String.starts_with ~prefix:"code" (group 5 s)
   then
     (* the [@] directive can style a reference: its [<code>] has attributes *)
     if (marked || attributes = "") && Str.string_match code_text s start
@@ -236,8 +263,10 @@ let unresolved_at s =
       then
         let own_kind, path = split_kind text in
         let kind = if own_kind <> "" then own_kind else mark in
-        Some {shape = Bare; kind; path; label; stop}
-      else Some {shape = Code; kind = ""; path = text; label; stop}
+        let library, path = split_reference lib path in
+        Some {shape = Bare; kind; path; library; label; stop}
+      else
+        Some {shape = Code; kind = ""; path = text; library = None; label; stop}
     else None
   else
     Option.map
@@ -259,7 +288,9 @@ let unresolved_at s =
            then path_kind path
            else mark
          in
-         {shape = Path; kind; path; label; stop = after + String.length trailing})
+         let library, path = split_reference lib path in
+         let stop = after + String.length trailing in
+         {shape = Path; kind; path; library; label; stop})
       (closing_span s start)
 
 type token =
@@ -288,7 +319,7 @@ let token_at =
 
 (* [s] where each unresolved reference to which [url] gives an address is a
    link. HTML does not nest links: in the label of one, such a reference is
-   replaced by its own label. *)
+   replaced by what it shows. *)
 let link_unresolved url s =
   let in_link = ref false in
   substitute unresolved_re
@@ -318,8 +349,14 @@ let unresolved page =
     | _ -> (
         let tag_end = Str.match_end () in
         match token_at page with
-        | Reference {shape = Path | Bare; path; stop; _} when path <> "" ->
-            go (path :: acc) stop
+        | Reference {shape = Path | Bare; path; library; stop; _}
+          when path <> "" ->
+            let printed =
+              match library with
+              | Some lib -> "/" ^ lib ^ "/" ^ path
+              | None -> path
+            in
+            go (printed :: acc) stop
         | Verbatim stop -> go acc stop
         | Reference _ | Link_start | Link_end -> go acc tag_end)
   in
@@ -420,14 +457,36 @@ let hosted_page_url relroot version dir layout pkg page =
 (* the start of a package's documentation on ocaml.org: groups 1 and 2 are the
    package and its version *)
 let ocaml_org_doc = "https://ocaml\\.org/p/\\([^/\"]+\\)/\\([^/\"]+\\)/doc/"
-let resolved_re = Str.regexp ("href=\"" ^ ocaml_org_doc ^ "\\([^\"]+\\)\"")
+
+(* groups 1 to 5: [optional_mark] and the start of the tag it precedes; 6 to 8:
+   the package, its version and the path *)
+let resolved_re =
+  Str.regexp
+    ("\\(" ^ optional_mark ^ "<a \\)?href=\"" ^ ocaml_org_doc ^ "\\([^\"]+\\)\"")
+
+(* A library name split into its package and the rest: [eliom.client] is
+   [("eliom", "client")], [lwt] is [("lwt", "")]. *)
+let split_library lib =
+  match String.index_opt lib '.' with
+  | Some i ->
+      String.sub lib 0 i, String.sub lib (i + 1) (String.length lib - i - 1)
+  | None -> lib, ""
 
 let fix_resolved hosted relroot version side s =
   global_sub resolved_re
     (fun whole ->
        let m0 = Str.matched_string whole in
-       let pkg = Str.matched_group 1 whole in
-       let path = Str.matched_group 3 whole in
+       let tag = if group 1 whole = "" then "" else "<a " in
+       let lib = group 5 whole in
+       let pkg = Str.matched_group 6 whole in
+       let path = Str.matched_group 8 whole in
+       (* odoc_driver's remap drops the library directory from the address, so
+          the library the source names is only known from the sentinel *)
+       let side =
+         match split_library lib with
+         | p, key when p = pkg && key <> "" -> key
+         | _ -> side
+       in
        match find_hosted hosted pkg with
        | Some (dir, layout, _) when not (String.starts_with ~prefix:"src/" path)
          ->
@@ -442,7 +501,7 @@ let fix_resolved hosted relroot version side s =
              then dep_base relroot version side dir layout pkg ^ "/" ^ path
              else hosted_page_url relroot version dir layout pkg path
            in
-           Printf.sprintf "href=\"%s\"" url
+           Printf.sprintf "%shref=\"%s\"" tag url
        | _ -> m0)
     s
 
@@ -527,16 +586,25 @@ let hosted_head hosted head =
    inline code, a dependency we do not host, or a module of this project
    ([self]): all stay as text. *)
 let dep_url hosted relroot version side self r =
-  match r.shape with
-  | Code -> None
-  | Path | Bare -> (
+  let module_link pkg entry side =
+    match components r.path with
+    | head :: rest when pkg <> self ->
+        Some (module_url relroot version side pkg entry r.kind head rest)
+    | _ -> None
+  in
+  match r.shape, r.library with
+  | Code, _ -> None
+  | _, Some lib ->
+      let pkg, key = split_library lib in
+      let side = if key = "" then side else key in
+      Option.bind (find_hosted hosted pkg) (fun entry ->
+        module_link pkg entry side)
+  | _, None -> (
     match page_link hosted relroot version r.path, components r.path with
     | (Some _ as url), _ -> url
-    | None, head :: rest -> (
-      match hosted_head hosted head with
-      | Some (pkg, entry) when pkg <> self ->
-          Some (module_url relroot version side pkg entry r.kind head rest)
-      | _ -> None)
+    | None, head :: _ ->
+        Option.bind (hosted_head hosted head) (fun (pkg, entry) ->
+          module_link pkg entry side)
     | None, [] -> None)
 
 (* Is this unresolved reference a defect of OUR documentation, as opposed to one
@@ -553,19 +621,29 @@ let dep_url hosted relroot version side self r =
      applied [Map.Make]), which is not ours to fix;
    - a module reference into a project the tables cover, EXCEPT this project's
      own: a reference to a module it does not publish is deliberately left as
-     text, not a defect to report on every build. *)
+     text, not a defect to report on every build. One that names its library
+     ([/ppxlib/Ppxlib]) is told from a page by its uppercase letter: at worst, a
+     dead page with such a name counts as expected. *)
 let is_ours ~hosted ~siblings ~self ~in_api ~pages raw =
+  let covered pkg head =
+    match pkg with
+    | Some (pkg, _) -> pkg <> self
+    | None -> List.mem_assoc head siblings
+  in
   let _, path = split_kind raw in
-  if String.length path > 1 && (path.[0] = '/' || path.[0] = '.')
-  then true
-  else
+  match split_root path with
+  | Some (lib, path) when is_upper path.[0] -> (
+      let pkg, _ = split_library lib in
+      let hosted = Option.map (fun e -> pkg, e) (find_hosted hosted pkg) in
+      match components path with
+      | head :: _ -> covered hosted head
+      | [] -> false)
+  | _ when String.length path > 1 && (path.[0] = '/' || path.[0] = '.') -> true
+  | _ -> (
     match components path with
     | [] -> false
     | head :: _ when is_lower head.[0] -> (not in_api) || List.mem head pages
-    | head :: _ -> (
-      match hosted_head hosted head with
-      | Some (pkg, _) -> pkg <> self
-      | None -> List.mem_assoc head siblings)
+    | head :: _ -> covered (hosted_head hosted head) head)
 
 let deps ~hosted ~relroot ~version ~side ~self s =
   link_unresolved

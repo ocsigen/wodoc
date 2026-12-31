@@ -11,11 +11,13 @@
     odoc preserves (as an HTML comment) in its HTML output.
 
     The same channel carries what odoc's HTML does not tell of a reference to
-    another project, in a [{%html:<!--wodoc:ref KIND-->%}] marker right before it,
-    for {!Resolve} to build its link:
+    another project, in a [{%html:<!--wodoc:ref KIND /LIBRARY-->%}] marker right
+    before it, for {!Resolve} to build its link:
     - its kind. odoc renders a reference it cannot resolve with its path but
       without its kind, so [{!M.type-t}] and [{!M.val-t}] come out alike, and
       the anchor ([#type-t] or [#val-t]) would be a guess;
+    - the library it names ([{!/eliom.client/Eliom.Client}]), which odoc_driver
+      drops from the address of a reference it resolves;
     - without a label, that it is a reference at all: an unresolved [{!M.t}]
       renders exactly like the inline code [M.t].
 
@@ -25,12 +27,15 @@
 
 val string : string -> string
 (** [string s] rewrites every [{%wodoc:d%}] occurrence in [s] into
-    [{%html:<!--wodoc:d-->%}], and puts a [{%html:<!--wodoc:ref KIND-->%}]
+    [{%html:<!--wodoc:d-->%}], and puts a [{%html:<!--wodoc:ref KIND /LIBRARY-->%}]
     marker before every reference without a label ([{!r}]), and before one with
-    a label ([{{!r}text}]) that has a kind. [KIND] is [val],
+    a label ([{{!r}text}]) that has a kind or names a library. [KIND] is [val],
     [type] or [exception], for a last component tagged [val-] (or [value-]),
     [type-] or [exception-], or a target with the old-style prefix [val:],
-    [type:]...; it is left out otherwise. A [{!modules:...}] list gets no marker.
+    [type:]...; it is left out otherwise, as [/LIBRARY] is when the target is not
+    of the form [/LIBRARY/Module]. An uppercase letter tells a module from a page:
+    a page named so has to be tagged ([{!/eliom/page-README}]). A [{!modules:...}]
+    list gets no marker.
     References in code, verbatim, math, raw markup and inline code
     are left alone, as is the rest of [s]. [string] is idempotent: a marker
     already in place is not doubled. *)

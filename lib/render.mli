@@ -20,9 +20,11 @@
     - [img src=... class=... alt=...] emits a self-contained [<img>];
     - [iframe src=... title=... class=...] emits an [<iframe>] showing another
       page;
-    - [ref KIND] ([KIND] is optional), put by {!Preprocess} before a reference,
-      becomes the [<!--wodoc-ref:KIND-->] sentinel that {!Resolve} reads. Dropped
-      from Markdown.
+    - [ref KIND /LIBRARY] (both optional), put by {!Preprocess} before a
+      reference, becomes the [<!--wodoc-ref:KIND /LIBRARY-->] sentinel that
+      {!Resolve} reads. Dropped from Markdown. A reference that shows its library
+      ([/eliom.client/Eliom.Client], as odoc prints one it cannot resolve)
+      shows only the path below it, in HTML and in Markdown.
 
     The directive set is intentionally small and generic; project-specific
     widgets (menus, switches…) belong to the assembly layer, not here. *)

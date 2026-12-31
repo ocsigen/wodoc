@@ -197,7 +197,8 @@ odoc leaves some references dead in the HTML; these stanzas rewrite them (see
   references then start with its own root module ([Js_of_ocaml.Js.t]). Module
   paths keep odoc's layout ([Eliom/Registration/]). A reference to a
   [multilib] target from a page with no variant of its own links to the
-  target's server library. Links go to the target's [latest], except from
+  target's server library, unless it names another one
+  ([{!/eliom.client/Eliom.Client}]). Links go to the target's [latest], except from
   a [dev] manual, which links to their [dev]. A manual for an older release
   passes [--dep-version <dir>=<version>] to [wodoc build], once per project,
   to link to the docs of the release it describes instead.
