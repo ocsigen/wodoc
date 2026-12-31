@@ -11,25 +11,7 @@ let collect re f s =
   in
   go [] 0
 
-let group n s = try Some (Str.matched_group n s) with Not_found -> None
-
-let unresolved_re =
-  Str.regexp
-    "<span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?>\\([^<]*\\)</span>"
-
-let unresolved_refs ~ours page =
-  let all =
-    collect unresolved_re
-      (fun () ->
-         let of_group n =
-           match group n page with
-           | Some g when String.trim g <> "" -> Some (String.trim g)
-           | _ -> None
-         in
-         match of_group 2 with Some title -> Some title | None -> of_group 3)
-      page
-  in
-  List.partition ours all
+let unresolved_refs ~ours page = List.partition ours (Resolve.unresolved page)
 
 (* A [{{file.png|alt}}] the wiki conversion left behind. The
    extension-then-pipe shape is the part no code sample can produce, so it is

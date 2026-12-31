@@ -66,7 +66,7 @@ module Parts = struct
       match find s "<h1" 0 with
       | Some h -> (
         match find s "</h1>" h with
-        | Some e -> strip_tags (String.sub s h (e + 5 - h))
+        | Some e -> strip_tags (Render.html (String.sub s h (e + 5 - h)))
         | None -> "")
       | None -> ""
     in

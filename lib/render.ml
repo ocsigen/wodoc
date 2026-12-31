@@ -79,6 +79,25 @@ let is_container = function
       true
   | _ -> false
 
+(* Without a label, odoc shows the library that a reference names only if it cannot
+   resolve it: [/eliom.client/Eliom.Client] rather than [Eliom.Client].
+   [skip_library out ~code mark s i] takes it out of the code span, opened by
+   [code], that a reference marked [mark] shows at index [i] of [s], and returns
+   the index to go on from. The page then has one name for the module, down to its
+   title and the list of its sections, and the sentinel keeps the library. *)
+let skip_library out ~code mark s i =
+  match String.index_opt mark '/' with
+  | None -> i
+  | Some slash ->
+      let lib = String.sub mark slash (String.length mark - slash) in
+      let opening = code ^ lib ^ "/" in
+      let n = String.length opening in
+      if i + n <= String.length s && String.sub s i n = opening
+      then begin
+        Buffer.add_string out code; i + n
+      end
+      else i
+
 (* Pass 1: markers -> tags / void elements / attr-sentinels, tracking an
    open/[end] stack for paired containers. *)
 let emit_tags s =
@@ -98,10 +117,11 @@ let emit_tags s =
         | None ->
             Buffer.add_substring out s start (len - start);
             i := len
-        | Some cend ->
+        | Some cend -> (
             let d = String.trim (String.sub s cstart (cend - cstart)) in
+            i := cend + String.length mclose;
             let kind, rest = kind_and_rest d in
-            (match kind with
+            match kind with
             | "end" -> (
               match !stack with
               | t :: tl ->
@@ -132,18 +152,16 @@ let emit_tags s =
                    a stable hyphen-form sentinel (this very scanner ignores it,
                    keyed on [<!--wodoc:]) for the build layer to substitute. *)
                 Buffer.add_string out "<!--wodoc-blog-latest-->"
-            | "ref"
-              when rest <> ""
-                   && String.for_all (fun c -> c >= 'a' && c <= 'z') rest ->
-                (* the kind of the reference that follows (see {!Preprocess}),
-                   passed through as a sentinel for {!Resolve} *)
+            | "ref" when Resolve.is_ref_mark rest ->
+                (* what the source says of the reference that follows (see
+                   {!Preprocess}), passed through as a sentinel for {!Resolve} *)
                 Buffer.add_string out
-                  (Printf.sprintf "<!--wodoc-ref:%s-->" rest)
+                  (Printf.sprintf "<!--wodoc-ref:%s-->" rest);
+                i := skip_library out ~code:"<code>" rest s !i
             | "" -> ()
             | other ->
                 Buffer.add_string out
-                  (Printf.sprintf "<!--wodoc:unknown:%s-->" other));
-            i := cend + String.length mclose)
+                  (Printf.sprintf "<!--wodoc:unknown:%s-->" other)))
   done;
   Buffer.contents out
 
@@ -595,10 +613,11 @@ let markdown s =
         | None ->
             Buffer.add_substring out s start (len - start);
             i := len
-        | Some cend ->
+        | Some cend -> (
             let d = String.trim (String.sub s cstart (cend - cstart)) in
+            i := cend + String.length mclose;
             let kind, rest = kind_and_rest d in
-            (match kind with
+            match kind with
             | "end" -> (
               match !stack with
               | Link (href, pos) :: tl ->
@@ -642,7 +661,7 @@ let markdown s =
                       | Some indent -> Printf.sprintf "\n%s%s\n" indent link
                       | None -> link)
                 | None -> ())
-            | _ -> ());
-            i := cend + String.length mclose)
+            | "ref" -> i := skip_library out ~code:"`" rest s !i
+            | _ -> ()))
   done;
   tidy_blanks (Buffer.contents out)

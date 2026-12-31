@@ -5,8 +5,9 @@ sentinel.
 
 The preprocessor puts a marker before each reference whose last component is
 tagged with the kind of a module member (`val-`, `value-`, `type-`,
-`exception-`). Untagged references, other tags, and anything in code, verbatim,
-raw markup or inline code are left alone:
+`exception-`). One without a label gets a marker in any case, with no kind if it
+has none (see `bare-ref.t`). A labelled reference without such a kind, and
+anything in code, verbatim, raw markup or inline code are left alone:
 
   $ cat > refs.mld <<'EOF'
   > {0 Refs}
@@ -27,7 +28,7 @@ raw markup or inline code are left alone:
   {0 Refs}
   
   A {%html:<!--wodoc:ref type-->%}{{!Eliom.Form.type-param}type}, a {%html:<!--wodoc:ref val-->%}{!Js.val-x}, a {%html:<!--wodoc:ref val-->%}{!M.value-y}, an
-  {%html:<!--wodoc:ref exception-->%}{!M.exception-Err}, a {%html:<!--wodoc:ref type-->%}{!type-t}, a {!M.N.module-O}, a {!M.t},
+  {%html:<!--wodoc:ref exception-->%}{!M.exception-Err}, a {%html:<!--wodoc:ref type-->%}{!type-t}, a {%html:<!--wodoc:ref-->%}{!M.N.module-O}, a {%html:<!--wodoc:ref-->%}{!M.t},
   a {{!/eliom/page-intro}page}, [{!M.type-a}] and \{!M.type-b}.
   
   {[ let _ = "{!M.type-c}" ]}

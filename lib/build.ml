@@ -993,20 +993,19 @@ let run
      [variant] is the key of the page's variant, "" for a page that has none --
      every page of a project without [(variants)], and the manual pages of one
      with it; {!Resolve.dep_base} then picks the server library of a multilib
-     target. Both passes read the kind sentinels {!Render} leaves; they go once
-     both are done. *)
+     target. Both passes read the reference sentinels {!Render} leaves, and so
+     does the lint below; they go when the page is written. *)
   let resolve_refs ~base ~variant page =
     let page =
       if c.siblings = []
       then page
       else Resolve.html ~siblings:c.siblings ~base page
     in
-    Resolve.strip_kind_marks
-      (if c.hosted = []
-       then page
-       else
-         Resolve.deps ~hosted:c.hosted ~relroot:(base ^ "/../..")
-           ~version:dep_version ~side:variant ~self:c.project page)
+    if c.hosted = []
+    then page
+    else
+      Resolve.deps ~hosted:c.hosted ~relroot:(base ^ "/../..")
+        ~version:dep_version ~side:variant ~self:c.project page
   in
   (* the per-page assembler: one shared nav (normal projects), or a
      per-variant template + nav for a project with variants. *)
@@ -1166,7 +1165,7 @@ let run
        note dead_refs dead;
        note foreign_refs foreign;
        note dead_images (Lint.wiki_images page);
-       write_file dst page)
+       write_file dst (Resolve.strip_ref_marks page))
     rels;
   Lint.report ~strict:strict_refs !dead_images
     ("leftover wikicréole image", "leftover wikicréole images");
@@ -1305,7 +1304,7 @@ let run
                  in
                  let page = expand_blog ~base page in
                  let page =
-                   Resolve.strip_kind_marks
+                   Resolve.strip_ref_marks
                      (if c.siblings = []
                       then page
                       else Resolve.html ~siblings:c.siblings ~base page)

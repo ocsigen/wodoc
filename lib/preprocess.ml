@@ -18,20 +18,27 @@ let kind_of_tag = function
   | "exception" -> Some "exception"
   | _ -> None
 
-(* The anchor kind of a reference target: odoc anchors these members as
-   [#type-t], [#val-x], [#exception-E]. The kind is the tag of the last
-   component ([M.type-t], [type-t]), or the old-style prefix of the whole
-   target ([type:M.t]). [None] for an untagged target, or a tag that names no
-   such member (a module, a page, a section). *)
-let anchor_kind target =
+(* [type:M.t] split into its old-style prefix [type] and [M.t] *)
+let old_style_prefix target =
   match String.index_opt target ':' with
   | Some i
     when i > 0
          && String.for_all
               (fun c -> c >= 'a' && c <= 'z')
               (String.sub target 0 i) ->
-      kind_of_tag (String.sub target 0 i)
-  | _ -> (
+      ( Some (String.sub target 0 i)
+      , String.sub target (i + 1) (String.length target - i - 1) )
+  | _ -> None, target
+
+(* The anchor kind of a reference target: odoc anchors these members as
+   [#type-t], [#val-x], [#exception-E]. The kind is the tag of the last
+   component ([M.type-t], [type-t]), or the old-style prefix of the whole
+   target ([type:M.t]). [None] for an untagged target, or a tag that names no
+   such member (a module, a page, a section). *)
+let anchor_kind target =
+  match old_style_prefix target with
+  | Some prefix, _ -> kind_of_tag prefix
+  | None, _ -> (
       (* the dots of an operator name ([val-(+.)]) do not separate components *)
       let stop =
         match String.index_opt target '(' with
@@ -47,10 +54,38 @@ let anchor_kind target =
       | None -> None
       | Some i -> kind_of_tag (String.sub last 0 i))
 
-let ref_marker kind = "{%html:<!--wodoc:ref " ^ kind ^ "-->%}"
+(* The library a reference target names ([eliom.client] in
+   [/eliom.client/Eliom.Client]), or [None]. Such a path leads to a module, where
+   [/eliom/page-intro] and [/eliom/Guides/page-intro] lead to manual pages. *)
+let library target =
+  match String.split_on_char '/' (snd (old_style_prefix target)) with
+  | "" :: lib :: (head :: _ as path)
+    when head <> ""
+         && ((head.[0] >= 'A' && head.[0] <= 'Z')
+            || String.starts_with ~prefix:"module-" head)
+         && (not (List.exists (String.starts_with ~prefix:"page-") path))
+         && Resolve.is_ref_mark ("/" ^ lib) ->
+      Some lib
+  | _ -> None
+
+(* What {!Resolve} needs to know of a reference and cannot read in odoc's HTML:
+   the kind of its target, the library it names, and, for one with no label,
+   that it is a reference at all. [None] when odoc's HTML is enough. *)
+let ref_marker ~label target =
+  if String.starts_with ~prefix:"modules:" target
+  then None (* a list of modules *)
+  else
+    match anchor_kind target, library target with
+    | None, None when label -> None
+    | kind, lib ->
+        let word = function Some w -> " " ^ w | None -> "" in
+        Some
+          (Printf.sprintf "{%%html:<!--wodoc:ref%s%s-->%%}" (word kind)
+             (word (Option.map (fun l -> "/" ^ l) lib)))
+
 let is_space = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
 
-let mark_ref_kinds s =
+let mark_refs s =
   let len = String.length s in
   let out = Buffer.create (len + 64) in
   let starts_with p i =
@@ -85,8 +120,7 @@ let mark_ref_kinds s =
   in
   (* a marker that a previous run already put there is not doubled: the build
      preprocesses installed pages in place, on every run *)
-  let add_marker kind =
-    let m = ref_marker kind in
+  let add_marker m =
     let bl = Buffer.length out and ml = String.length m in
     if not (bl >= ml && Buffer.sub out (bl - ml) ml = m)
     then Buffer.add_string out m
@@ -111,11 +145,12 @@ let mark_ref_kinds s =
       then copy_to (past "%}" (i + 2))
       else if starts_with "{!" i || starts_with "{{!" i
       then (
-        let target = if s.[i + 1] = '{' then i + 3 else i + 2 in
+        let label = s.[i + 1] = '{' in
+        let target = if label then i + 3 else i + 2 in
         (match String.index_from_opt s target '}' with
         | Some e ->
             Option.iter add_marker
-              (anchor_kind (String.sub s target (e - target)))
+              (ref_marker ~label (String.sub s target (e - target)))
         | None -> ());
         copy_to target)
       else if s.[i] = '['
@@ -149,7 +184,7 @@ let directives s =
   done;
   Buffer.contents out
 
-let string s = directives (mark_ref_kinds s)
+let string s = directives (mark_refs s)
 
 let tree root =
   List.iter
