@@ -201,6 +201,7 @@ type unresolved =
   ; path : string (* as odoc prints it, without the library *)
   ; library : string option (* the one the reference names *)
   ; label : string (* what the page shows, as HTML *)
+  ; attributes : string (* those the [@] directive gives it, as HTML *)
   ; stop : int (* the index just past it in the page *) }
 
 (* The library that the reference [path] names, and the path below it. odoc prints
@@ -217,11 +218,12 @@ let split_reference mark path =
 
 (* the start or the end of a link, the start of a [<pre>] block, or where an
    unresolved reference may start: the groups of [optional_mark], then 5: the
-   tag, 7: the title of a span, 8: the attributes of a [<code>] *)
+   tag, 6, 8 and 9: the classes odoc does not put, the title and the other
+   attributes of a span, 10: the attributes of a [<code>] *)
 let unresolved_re =
   Str.regexp
     ("</?a[ \t\n>]\\|<pre[ \t\n>]\\|" ^ optional_mark
-   ^ "<\\(span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?\\|code\\([ \t\n][^>]*\\)?\\)>"
+   ^ "<\\(span class=\"xref-unresolved\\([^\"]*\\)\"\\( title=\"\\([^\"]*\\)\"\\)?\\([^>]*\\)\\|code\\([ \t\n][^>]*\\)?\\)>"
     )
 
 (* The index of the [</span>] that closes a span whose content starts at [i]:
@@ -251,22 +253,30 @@ let trailing_members = Str.regexp "\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
 let unresolved_at s =
   let start = Str.match_end () in
   let marked = group 1 s <> "" and mark = group 2 s and lib = group 4 s in
-  let title = String.trim (group 7 s) and attributes = group 8 s in
+  let title = String.trim (group 8 s) and attributes = group 10 s in
+  let classes = String.trim (group 6 s) and others = group 9 s in
   if String.starts_with ~prefix:"code" (group 5 s)
   then
     (* the [@] directive can style a reference: its [<code>] has attributes *)
     if (marked || attributes = "") && Str.string_match code_text s start
     then
       let text = Str.matched_group 1 s and stop = Str.match_end () in
-      let label = "<code" ^ attributes ^ ">" ^ text ^ "</code>" in
+      let label = "<code>" ^ text ^ "</code>" in
       if marked
       then
         let own_kind, path = split_kind text in
         let kind = if own_kind <> "" then own_kind else mark in
         let library, path = split_reference lib path in
-        Some {shape = Bare; kind; path; library; label; stop}
+        Some {shape = Bare; kind; path; library; label; attributes; stop}
       else
-        Some {shape = Code; kind = ""; path = text; library = None; label; stop}
+        Some
+          { shape = Code
+          ; kind = ""
+          ; path = text
+          ; library = None
+          ; label
+          ; attributes
+          ; stop }
     else None
   else
     Option.map
@@ -290,7 +300,11 @@ let unresolved_at s =
          in
          let library, path = split_reference lib path in
          let stop = after + String.length trailing in
-         {shape = Path; kind; path; library; label; stop})
+         let attributes =
+           (if classes = "" then "" else Printf.sprintf " class=\"%s\"" classes)
+           ^ others
+         in
+         {shape = Path; kind; path; library; label; attributes; stop})
       (closing_span s start)
 
 type token =
@@ -337,9 +351,14 @@ let link_unresolved url s =
        | Reference r -> (
          match url r with
          | None -> verbatim tag_end
-         | Some _ when !in_link -> r.label, r.stop
+         | Some _ when !in_link ->
+             ( (if r.attributes = ""
+                then r.label
+                else Printf.sprintf "<span%s>%s</span>" r.attributes r.label)
+             , r.stop )
          | Some url ->
-             Printf.sprintf "<a href=\"%s\">%s</a>" url r.label, r.stop))
+             ( Printf.sprintf "<a href=\"%s\"%s>%s</a>" url r.attributes r.label
+             , r.stop )))
     s
 
 (* A list of modules shows a copy of each one's synopsis, and odoc does not

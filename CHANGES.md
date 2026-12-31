@@ -139,6 +139,8 @@ Cross-project references:
 - A reference without a label (`{!Ot.Spinner}`) to a module or a page of another
   project becomes a link in an `.mld` page. odoc renders it like inline code when
   it cannot resolve it, so it used to stay as text.
+- A link to another project keeps the class and the attributes that
+  `{%wodoc:@ …%}` gives to the reference, as a link made by odoc does.
 - `{!/eliom.client/Eliom.Client}`, odoc's syntax to name a library, links to that
   library of a `multilib` project. Without it, the link goes to the server library
   from a manual page. In a `subdir` project, it reaches the modules not named

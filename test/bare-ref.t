@@ -70,6 +70,9 @@ the site does not host stays as it is:
   > <!--wodoc-ref:--><code>Stdlib.List</code>
   > <a href="x.html">In a link: <!--wodoc-ref:--><code>Ot.Spinner</code></a>
   > <!--wodoc-ref:--><code class="styled">Ot.Spinner</code> <code class="styled">Ot.Spinner</code>
+  > <span class="xref-unresolved styled big" title="Ot.Spinner" id="spin">spinner</span>
+  > <a href="x.html"><span class="xref-unresolved styled" title="Ot.Spinner">spinner</span></a>
+  > <span class="xref-unresolved styled" title="Stdlib.List" id="list">list</span>
   > XEOF
   <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html"><code>Ot.Spinner</code></a>
   <code>Ot.Spinner</code>
@@ -81,7 +84,10 @@ the site does not host stays as it is:
   <a href="../../eliom/latest/intro.html"><code>/eliom/intro</code></a>
   <!--wodoc-ref:--><code>Stdlib.List</code>
   <a href="x.html">In a link: <code>Ot.Spinner</code></a>
-  <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html"><code class="styled">Ot.Spinner</code></a> <code class="styled">Ot.Spinner</code>
+  <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html" class="styled"><code>Ot.Spinner</code></a> <code class="styled">Ot.Spinner</code>
+  <a href="../../ocsigen-toolkit/latest/ocsigen-toolkit.server/Ot/Spinner/index.html" class="styled big" id="spin">spinner</a>
+  <a href="x.html"><span class="styled">spinner</span></a>
+  <span class="xref-unresolved styled" title="Stdlib.List" id="list">list</span>
 
 A whole build: the reference is a link wherever it stands (but in the list of the
 page's sections, whose entries are links already), inline code is not, and no
@@ -99,7 +105,8 @@ marker is left in the page or in its Markdown twin.
   >    |---|
   >    | {!Ot.Popup} | }
   > 
-  > Inline code: [Ot.Drawer]. Styled: {%wodoc:@ class=k%}{!Ot.Form}.
+  > Inline code: [Ot.Drawer]. Styled: {%wodoc:@ class=k%}{!Ot.Form},
+  > {%wodoc:@ class=k id=form%}{{!Ot.Form}forms}.
   > XEOF
   $ cat > doc/wodoc <<'XEOF'
   > (project demo)
@@ -118,7 +125,9 @@ marker is left in the page or in its Markdown twin.
   <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Tip/index.html"><code>Ot.Tip</code>
   <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Popup/index.html"><code>Ot.Popup</code>
   <code>Ot.Drawer</code>
-  <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Form/index.html"><code class="k">Ot.Form</code>
+  <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Form/index.html" class="k"><code>Ot.Form</code>
+  $ grep -oE '<a [^>]*>forms' site/dev/intro.html
+  <a href="./../../ocsigen-toolkit/dev/ocsigen-toolkit.server/Ot/Form/index.html" class="k" id="form">forms
   $ grep -c 'wodoc-ref\|wodoc:ref' site/dev/intro.html site/dev/intro.md
   site/dev/intro.html:0
   site/dev/intro.md:0
