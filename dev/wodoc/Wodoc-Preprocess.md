@@ -6,14 +6,17 @@ wodoc sources use a clean custom raw-markup target, `{%wodoc:DIRECTIVE%}`, for p
 
 To render the rich website we instead need odoc to emit the directives so that [`Render`](./Wodoc-Render.md) can turn them into real HTML. This module rewrites `{%wodoc:DIRECTIVE%}` into `{%html:%}`, which stock odoc preserves (as an HTML comment) in its HTML output.
 
-The same channel carries the kind of a reference. odoc renders a reference it cannot resolve (one into another project) with its path but without its kind, so `{!M.type-t}` and `{!M.val-t}` come out alike, and the anchor that [`Resolve`](./Wodoc-Resolve.md) builds for them (`#type-t` or `#val-t`) would be a guess. A reference whose last component carries such a kind therefore gets a `{%html:%}` marker right before it.
+The same channel carries what odoc's HTML does not tell of a reference to another project, in a `{%html:%}` marker right before it, for [`Resolve`](./Wodoc-Resolve.md) to build its link:
 
+- its kind. odoc renders a reference it cannot resolve with its path but without its kind, so `{!M.type-t}` and `{!M.val-t}` come out alike, and the anchor (`#type-t` or `#val-t`) would be a guess;
+- the library it names (`{!/eliom.client/Eliom.Client}`), which odoc\_driver drops from the address of a reference it resolves;
+- without a label, that it is a reference at all: an unresolved `{!M.t}` renders exactly like the inline code `M.t`.
 This only applies to source text odoc reads directly (i.e. `.mld` files). Markers embedded in `.mli` doc-comments are compiled into `.cmti` before odoc sees them and cannot be pre-processed this way.
 
 ```ocaml
 val string : string -> string
 ```
-`string s` rewrites every `{%wodoc:d%}` occurrence in `s` into `{%html:%}`, and puts `{%html:%}` before every reference (`{!r}` or `{{!r}text}`) whose last component is tagged `val-` (or `value-`), `type-` or `exception-`, or whose target has the old-style prefix `val:`, `type:`...; `KIND` is `val`, `type` or `exception`. References in code, verbatim, math, raw markup and inline code are left alone, as is the rest of `s`. `string` is idempotent: a marker already in place is not doubled.
+`string s` rewrites every `{%wodoc:d%}` occurrence in `s` into `{%html:%}`, and puts a `{%html:%}` marker before every reference without a label (`{!r}`), and before one with a label (`{{!r}text}`) that has a kind or names a library. `KIND` is `val`, `type` or `exception`, for a last component tagged `val-` (or `value-`), `type-` or `exception-`, or a target with the old-style prefix `val:`, `type:`...; it is left out otherwise, as `/LIBRARY` is when the target is not of the form `/LIBRARY/Module`. An uppercase letter tells a module from a page: a page named so has to be tagged (`{!/eliom/page-README}`). A `{!modules:...}` list gets no marker. References in code, verbatim, math, raw markup and inline code are left alone, as is the rest of `s`. `string` is idempotent: a marker already in place is not doubled.
 
 ```ocaml
 val tree : string -> unit

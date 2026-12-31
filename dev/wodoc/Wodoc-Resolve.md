@@ -10,14 +10,19 @@ val html_escape : string -> string
 HTML-escape the five characters amp, lt, gt, quote and apostrophe (like Python's `html.escape`).
 
 ```ocaml
-val link_for : (string * string list) list -> string -> string -> string option
+val is_ref_mark : string -> bool
 ```
-`link_for siblings base raw` is the relative URL for the qualified name `raw` (possibly carrying a `"val "`/`"type "`/… kind prefix) when it is rooted at a known sibling, else `None`. `siblings` maps a top module to the path segments of its own directory under the version root (e.g. `"Ppx_lwt"` \-\> `["lwt_ppx"; "Lwt_ppx"; "Ppx_lwt"]`); `base` is the relative path from the page to that root.
+`is_ref_mark s` is whether `s` is what [`Preprocess`](./Wodoc-Preprocess.md) says of a reference in its marker: a kind, a library (`/eliom.client`), both or nothing.
 
 ```ocaml
-val strip_kind_marks : string -> string
+val strip_ref_marks : string -> string
 ```
-`strip_kind_marks page` removes the `<!--wodoc-ref:KIND-->` sentinels that [`Render`](./Wodoc-Render.md) leaves before references (see [`Preprocess`](./Wodoc-Preprocess.md)). [`html`](./#val-html) and [`deps`](./#val-deps) consume the sentinel of a reference they link, and keep the others for the next pass: strip what is left once both are done.
+`strip_ref_marks page` removes the `<!--wodoc-ref:…-->` sentinels that [`Render`](./Wodoc-Render.md) leaves before references (see [`Preprocess`](./Wodoc-Preprocess.md)). [`html`](./#val-html) and [`deps`](./#val-deps) consume the sentinel of a reference they link, and keep the others for the next pass and for [`unresolved`](./#val-unresolved): strip what is left at the end.
+
+```ocaml
+val unresolved : string -> string list
+```
+`unresolved page` is the references left dead in `page`, outside `<pre>` blocks, as odoc prints them, in page order: the `xref-unresolved` spans, and the bare `<code>` that follow a sentinel.
 
 ```ocaml
 val html : 
@@ -26,7 +31,7 @@ val html :
   string ->
   string
 ```
-`html ~siblings ~base page` rewrites every sibling reference in `page` (both `xref-unresolved` spans and bare `<code>` qualified names), outside `<pre>` blocks, and returns the new HTML. A `<!--wodoc-ref:KIND-->` sentinel right before a reference gives its kind, which odoc does not render for an unresolved one. Without a sentinel, a last component that does not start with an uppercase letter is taken for a type in an unresolved path in code (a dotted path in a span with no `title`, as odoc renders it there), and for a value elsewhere.
+`html ~siblings ~base page` rewrites every sibling reference in `page` (both `xref-unresolved` spans and bare `<code>` qualified names), outside `<pre>` blocks and the labels of links, and returns the new HTML. `siblings` maps a top module to the path segments of its own directory under the version root (e.g. `"Ppx_lwt"` \-\> `["lwt_ppx"; "Lwt_ppx"; "Ppx_lwt"]`); `base` is the relative path from the page to that root. A `<!--wodoc-ref:KIND-->` sentinel right before a reference gives its kind, which odoc does not render for an unresolved one. Without a sentinel, a last component that does not start with an uppercase letter is taken for a type in an unresolved path in code (a dotted path in a span with no `title`, as odoc renders it there), and for a value elsewhere.
 
 ```ocaml
 type layout = 
@@ -53,9 +58,9 @@ val is_ours :
 ```
 `is_ours ~hosted ~siblings ~self ~in_api ~pages raw` is whether the unresolved reference `raw` (as odoc titles its span) is a defect of *this* documentation rather than one into a dependency the site does not host, whose spans are expected and cannot be repaired locally (`Stdlib`, `Ppxlib`). Ours are:
 
-- a cross-project page reference (leading `'/'`): if its package is missing from `hosted`, the table is what is wrong;
+- a page reference by its path, in this project (`./intro`) or another (`/eliom/intro`): if its package is missing from `hosted`, the table is what is wrong;
 - a lowercase head, when the page holding it is a manual one (`in_api` is false) or when it names one of `pages`, this build's manual pages: a page or section of this project that leads nowhere. A lowercase head on an API page otherwise names a value or type of a signature odoc could not reach, typically what the standard library's functors document (`key`, `elt` in an applied `Map.Make`), which no change here can fix;
-- a module reference the tables cover, except into `self`: a project's reference to a module it does not publish is deliberately left as text.
+- a module reference the tables cover, except into `self`: a project's reference to a module it does not publish is deliberately left as text. The same goes for one that names its library (`/ppxlib/Ppxlib`).
 ```ocaml
 val deps : 
   hosted:(string * (string * layout * string)) list ->
@@ -66,7 +71,7 @@ val deps :
   string ->
   string
 ```
-`deps ~hosted ~relroot ~version ~side ~self page` rewrites cross-PROJECT references to a hosted Ocsigen project into relative links: both resolved ocaml.org dep links and `xref-unresolved` spans. `hosted` maps a package to `(dir, layout, wrapper)`; a `Subdir` entry also matches any package extending its key with a `-`/`_` separator (whole-family match). `relroot` is the path from the page to the shared root holding every project; `version dir` is the version directory to link to in the project deployed in `dir` (`"latest"`, `"dev"` so that a development manual documents against development APIs, or the release an older manual describes); `side` is `"server"`/`"client"`/`""` (a sided target with no side falls back to its server library); `self` is the package being documented (its own leftover refs are kept as text). The OCaml port of `resolve-deps.py`. As in [`html`](./#val-html), a `<!--wodoc-ref:KIND-->` sentinel gives the kind of the reference it precedes, hence its anchor (`#type-t` rather than `#val-t`), and an unresolved path in code links a lowercase last component as a type.
+`deps ~hosted ~relroot ~version ~side ~self page` rewrites cross-PROJECT references to a hosted Ocsigen project into relative links: resolved ocaml.org dep links, `xref-unresolved` spans, and the references without a label, a bare `<code>` that only the `<!--wodoc-ref:…-->` sentinel before it tells from inline code. `hosted` maps a package to `(dir, layout, wrapper)`; a `Subdir` entry also matches any package extending its key with a `-`/`_` separator (whole-family match). `relroot` is the path from the page to the shared root holding every project; `version dir` is the version directory to link to in the project deployed in `dir` (`"latest"`, `"dev"` so that a development manual documents against development APIs, or the release an older manual describes); `side` is `"server"`/`"client"`/`""` (a sided target with no side falls back to its server library), unless the reference names its library, as `{!/eliom.client/Eliom.Client}` does; `self` is the package being documented (its own leftover refs are kept as text). A reference in the label of a link or in a `<pre>` block is only text. The OCaml port of `resolve-deps.py`. As in [`html`](./#val-html), a `<!--wodoc-ref:KIND-->` sentinel gives the kind of the reference it precedes, hence its anchor (`#type-t` rather than `#val-t`), and an unresolved path in code links a lowercase last component as a type.
 
 ```ocaml
 val ocaml_org_versions : string -> (string * string) list

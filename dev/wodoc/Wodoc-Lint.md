@@ -10,7 +10,7 @@ val unresolved_refs :
   string ->
   string list * string list
 ```
-`unresolved_refs ~ours page` lists the references odoc could not resolve and no rewriting pass could repair, as they read in the page: the reference target when the span carries one, else its visible text. The first list holds the ones `ours` accepts, the dead references of this documentation: a missing entry in the project's tables, a name that no longer exists, an unresolved page of the project itself. The second holds references into dependencies the site does not host (`Stdlib`, `Ppxlib`), which no local change can repair; see [`Wodoc.Resolve.is_ours`](./Wodoc-Resolve.md#val-is_ours).
+`unresolved_refs ~ours page` lists the references odoc could not resolve and no rewriting pass could repair, as [`Wodoc.Resolve.unresolved`](./Wodoc-Resolve.md#val-unresolved) reads them: the reference target when odoc gives one, else its visible text. A reference without a label is only known from its `<!--wodoc-ref:…-->` sentinel, so `page` must still hold them. The first list holds the ones `ours` accepts, the dead references of this documentation: a missing entry in the project's tables, a name that no longer exists, an unresolved page of the project itself. The second holds references into dependencies the site does not host (`Stdlib`, `Ppxlib`), which no local change can repair; see [`Wodoc.Resolve.is_ours`](./Wodoc-Resolve.md#val-is_ours).
 
 ```ocaml
 val wiki_images : string -> string list
