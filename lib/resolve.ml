@@ -36,28 +36,41 @@ let html_escape s =
 let kind_re =
   Str.regexp "^\\(val\\|type\\|module\\|exception\\|method\\|class\\)[ \t\n]+"
 
-(* strip the characters '(' ')' ' ' from both ends, like Python's strip("() ") *)
-let strip_parens s =
-  let is_p c = c = '(' || c = ')' || c = ' ' in
-  let n = String.length s in
-  let i = ref 0 and j = ref (n - 1) in
-  while !i < n && is_p s.[!i] do
-    incr i
-  done;
-  while !j >= !i && is_p s.[!j] do
-    decr j
-  done;
-  if !j < !i then "" else String.sub s !i (!j - !i + 1)
+(* [raw] split into its kind prefix ("" if it has none) and its path *)
+let split_kind raw =
+  let raw = String.trim raw in
+  if Str.string_match kind_re raw 0
+  then
+    let kind = Str.matched_group 1 raw and after = Str.match_end () in
+    kind, String.trim (String.sub raw after (String.length raw - after))
+  else "", raw
+
+(* The components of a dotted path. An operator is one component, whose dots
+   separate nothing ([M.(+.)]); odoc prints it in two pairs of parentheses when
+   the source tagged it ([{!M.val-(>>=)}]), and anchors it with one. *)
+let components path =
+  let split s = List.filter (( <> ) "") (String.split_on_char '.' s) in
+  let rec operator s =
+    if String.starts_with ~prefix:"((" s && String.ends_with ~suffix:"))" s
+    then operator (String.sub s 1 (String.length s - 2))
+    else s
+  in
+  match String.index_opt path '(' with
+  | None -> split path
+  | Some i ->
+      split (String.sub path 0 i)
+      @ [operator (String.sub path i (String.length path - i))]
 
 let is_lower c = c >= 'a' && c <= 'z'
 let is_upper c = c >= 'A' && c <= 'Z'
 
 (* Like [Str.global_substitute] but robust to the callback running its OWN [Str]
-   matches: the next position is saved BEFORE calling [f], so [f] clobbering the
-   global match state cannot derail the scan. [f] still reads the current match's
-   groups, so it must read everything it needs before doing any other [Str] call
-   (each callback below captures its groups on the first lines). *)
-let global_sub re f s =
+   matches: the scan keeps no state in [Str], so [f] clobbering the global match
+   state cannot derail it. [f] still reads the current match's groups, so it must
+   read everything it needs before doing any other [Str] call (each callback
+   below captures its groups on the first lines). [f] returns the replacement and
+   the index just past the text it replaces, at least the end of the match. *)
+let substitute re f s =
   let len = String.length s in
   let buf = Buffer.create len in
   let pos = ref 0 and continue = ref true in
@@ -65,9 +78,9 @@ let global_sub re f s =
     match try Some (Str.search_forward re s !pos) with Not_found -> None with
     | None -> continue := false
     | Some start ->
-        let e = Str.match_end () in
         Buffer.add_substring buf s !pos (start - !pos);
-        Buffer.add_string buf (f s);
+        let text, e = f s in
+        Buffer.add_string buf text;
         if e > start
         then pos := e
         else (
@@ -78,44 +91,48 @@ let global_sub re f s =
   if !pos <= len then Buffer.add_substring buf s !pos (len - !pos);
   Buffer.contents buf
 
+(* [substitute] for a callback that replaces the match itself *)
+let global_sub re f =
+  substitute re (fun s ->
+    let e = Str.match_end () in
+    f s, e)
+
 (* The module directories and the in-page anchor of the reference components
    [rest] below a root module, for a reference of kind [kind] ("" if unknown):
    a value, a type or an exception is a member of its parent module's page,
    anchored after its kind; anything else is a module, a directory of its own.
    Without a kind (a reference in prose whose source did not name it), a last
    component that does not start with an uppercase letter is taken for a
-   value. *)
+   value. Before the last one, such a component is not a module but a type, and
+   what follows its constructor or field, anchored after it ([#type-t.A]). *)
 let member_anchor kind rest =
-  match List.rev rest with
-  | [] -> [], ""
-  | last :: rev_dirs -> (
-      let member prefix = List.rev rev_dirs, "#" ^ prefix ^ "-" ^ last in
-      match kind with
-      | "val" | "method" -> member "val"
-      | "type" -> member "type"
-      | "exception" -> member "exception"
-      | "" when last <> "" && not (is_upper last.[0]) -> member "val"
-      | _ -> rest, "")
-
-(* [link_for siblings base raw] is the relative URL for a qualified name rooted
-   at a known sibling, or [None]. [raw] may carry a "val "/"type "/… kind
-   prefix (from a value/type/… spec heading). *)
-let link_for siblings base raw =
-  let raw = String.trim raw in
-  let kind, after =
-    if Str.string_match kind_re raw 0
-    then Str.matched_group 1 raw, Str.match_end ()
-    else "", 0
+  let rec go rev_dirs = function
+    | [] -> List.rev rev_dirs, ""
+    | [last] -> (
+        let member prefix = List.rev rev_dirs, "#" ^ prefix ^ "-" ^ last in
+        match kind with
+        | "val" | "method" -> member "val"
+        | "type" -> member "type"
+        | "exception" -> member "exception"
+        | "" when not (is_upper last.[0]) -> member "val"
+        | _ -> List.rev (last :: rev_dirs), "")
+    | dir :: rest when is_upper dir.[0] -> go (dir :: rev_dirs) rest
+    | members -> List.rev rev_dirs, "#type-" ^ String.concat "." members
   in
-  let name = strip_parens (String.sub raw after (String.length raw - after)) in
-  let toks = List.filter (fun t -> t <> "") (String.split_on_char '.' name) in
-  match toks with
+  go [] rest
+
+(* the relative URL of [path], of kind [kind], when it is rooted at a known
+   sibling *)
+let sibling_url siblings base kind path =
+  match components path with
   | top :: rest when List.mem_assoc top siblings ->
       let base_segs = List.assoc top siblings in
       let dirs, anchor = member_anchor kind rest in
       let segs = base_segs @ dirs in
       Some (base ^ "/" ^ String.concat "/" segs ^ "/index.html" ^ anchor)
   | _ -> None
+
+(* ---- Unresolved references in odoc's HTML ---- *)
 
 (* The kind sentinel {!Render} leaves right before a reference whose source
    named its kind ({!Preprocess}): odoc drops the kind from an unresolved
@@ -125,19 +142,9 @@ let kind_mark = "\\(<!--wodoc-ref:\\([a-z]+\\)-->\\)?"
 let strip_kind_marks s =
   Str.global_replace (Str.regexp "<!--wodoc-ref:[a-z]+-->") "" s
 
-(* [raw] with the kind [mark] read from a sentinel, when it has none of its
-   own. *)
-let with_kind mark raw =
-  if mark = "" || Str.string_match kind_re raw 0 then raw else mark ^ " " ^ raw
+let group n s = try Str.matched_group n s with Not_found -> ""
 
-(* [<!--wodoc-ref:kind-->]<span class="xref-unresolved" [title="…"]>visible</span>.trailing.members *)
-let span_re =
-  Str.regexp
-    (kind_mark
-   ^ "<span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?>\\([^<]*\\)</span>\\(\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*\\)"
-    )
-
-(* The kind of [raw], a path odoc could not resolve in code. odoc gives a
+(* The kind of [path], which odoc could not resolve in code. odoc gives a
    [title] to the span of an unresolved reference with a label (one without a
    label renders as bare [<code>]), and none to an unresolved path in a
    signature or a type expression, where a lowercase last component never names
@@ -146,112 +153,179 @@ let span_re =
    module's page). A type name may start with ['_']. Text that is not an OCaml
    path (such as the default alt text [./foo.png] of an unresolved media
    element, also without a title) gets no kind. *)
-let path_kind raw =
+let path_kind path =
   let path_char c =
     is_lower c || is_upper c
     || (c >= '0' && c <= '9')
     || String.contains "_'." c
   in
   let last =
-    match String.rindex_opt raw '.' with
-    | Some i -> String.sub raw (i + 1) (String.length raw - i - 1)
-    | None -> raw
+    match String.rindex_opt path '.' with
+    | Some i -> String.sub path (i + 1) (String.length path - i - 1)
+    | None -> path
   in
-  if String.for_all path_char raw && last <> "" && not (is_upper last.[0])
+  if String.for_all path_char path && last <> "" && not (is_upper last.[0])
   then "type"
   else ""
 
-(* The kind, the reference and the label of the [span_re] match on [whole]. *)
-let span_parts whole =
-  let mark = try Str.matched_group 2 whole with Not_found -> "" in
-  let title = try Str.matched_group 4 whole with Not_found -> "" in
-  let visible = Str.matched_group 5 whole in
-  let trailing = Str.matched_group 6 whole in
-  let label = visible ^ trailing in
-  let raw = String.trim (if title <> "" then title else label) in
-  let mark = if mark = "" && title = "" then path_kind raw else mark in
-  with_kind mark raw, label
+type shape =
+  | Path  (** a span: a reference with a label, or a path in a signature *)
+  | Code  (** a [<code>]: inline code, or a reference without a label *)
 
-let fix_spans siblings base s =
-  global_sub span_re
-    (fun whole ->
-       (* capture groups before link_for runs its own Str matches *)
-       let m0 = Str.matched_string whole in
-       let raw, label = span_parts whole in
-       match link_for siblings base raw with
-       | Some url ->
-           Printf.sprintf "<a href=\"%s\">%s</a>" url (html_escape label)
-       | None -> m0)
+type unresolved =
+  { shape : shape
+  ; kind : string (* "" if unknown *)
+  ; path : string (* as odoc prints it *)
+  ; label : string (* what the page shows, as HTML *)
+  ; stop : int (* the index just past it in the page *) }
+
+(* the start or the end of a link, the start of a [<pre>] block, or where an
+   unresolved reference may start:
+   the groups of [kind_mark], then 3: the tag, 5: the title of a span *)
+let unresolved_re =
+  Str.regexp
+    ("</?a[ \t\n>]\\|<pre[ \t\n>]\\|" ^ kind_mark
+   ^ "<\\(code\\|span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?\\)>"
+    )
+
+(* The index of the [</span>] that closes a span whose content starts at [i]:
+   the label of a reference can hold any inline markup, spans included. *)
+let closing_span =
+  let tag = Str.regexp "<\\(/?\\)span[ \t\n>]" in
+  fun s i ->
+    let rec go depth i =
+      match Str.search_forward tag s i with
+      | exception Not_found -> None
+      | p ->
+          let next = Str.match_end () in
+          if Str.matched_group 1 s = ""
+          then go (depth + 1) next
+          else if depth = 0
+          then Some p
+          else go (depth - 1) next
+    in
+    go 0 i
+
+let code_text = Str.regexp "\\([^<]*\\)</code>"
+let trailing_members = Str.regexp "\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
+
+(* The reference at the current match of [unresolved_re] in [s], if it is one.
+   In a signature, odoc puts only the head of a path in the span, and the
+   members that follow are plain text: they belong to the reference. *)
+let unresolved_at s =
+  let start = Str.match_end () in
+  let mark = group 2 s in
+  let title = String.trim (group 5 s) in
+  if group 3 s = "code"
+  then
+    if Str.string_match code_text s start
+    then
+      let text = Str.matched_group 1 s and stop = Str.match_end () in
+      let label = "<code>" ^ text ^ "</code>" in
+      Some {shape = Code; kind = mark; path = text; label; stop}
+    else None
+  else
+    Option.map
+      (fun close ->
+         let after = close + String.length "</span>" in
+         let trailing =
+           if Str.string_match trailing_members s after
+           then Str.matched_string s
+           else ""
+         in
+         let label = String.sub s start (close - start) ^ trailing in
+         let own_kind, path =
+           split_kind (if title <> "" then title else label)
+         in
+         let kind =
+           if own_kind <> ""
+           then own_kind
+           else if mark = "" && title = ""
+           then path_kind path
+           else mark
+         in
+         {shape = Path; kind; path; label; stop = after + String.length trailing})
+      (closing_span s start)
+
+type token =
+  | Reference of unresolved
+  | Link_start
+  | Link_end
+  | Verbatim of int  (** nothing to link up to this index *)
+
+(* What the current match of [unresolved_re] in [s] starts. A [<pre>] block is
+   verbatim as a whole: the names inside are example source, not references. *)
+let token_at =
+  let pre_end = Str.regexp_string "</pre>" in
+  fun s ->
+    let text = Str.matched_string s and stop = Str.match_end () in
+    if String.starts_with ~prefix:"<a" text
+    then Link_start
+    else if String.starts_with ~prefix:"</a" text
+    then Link_end
+    else if String.starts_with ~prefix:"<pre" text
+    then
+      match Str.search_forward pre_end s stop with
+      | _ -> Verbatim (Str.match_end ())
+      | exception Not_found -> Verbatim (String.length s)
+    else
+      match unresolved_at s with Some r -> Reference r | None -> Verbatim stop
+
+(* [s] where each unresolved reference to which [url] gives an address is a
+   link. HTML does not nest links: in the label of one, such a reference is
+   replaced by its own label. *)
+let link_unresolved url s =
+  let in_link = ref false in
+  substitute unresolved_re
+    (fun s ->
+       let start = Str.match_beginning () and tag_end = Str.match_end () in
+       let verbatim stop = String.sub s start (stop - start), stop in
+       match token_at s with
+       | Link_start ->
+           in_link := true;
+           verbatim tag_end
+       | Link_end ->
+           in_link := false;
+           verbatim tag_end
+       | Verbatim stop -> verbatim stop
+       | Reference r -> (
+         match url r with
+         | None -> verbatim tag_end
+         | Some _ when !in_link -> r.label, r.stop
+         | Some url ->
+             Printf.sprintf "<a href=\"%s\">%s</a>" url r.label, r.stop))
     s
 
-(* a bare unresolved ref renders as <code>Sib.path</code>; link only those
-   rooted at a known sibling (so ordinary code spans are left alone). *)
-let fix_codes siblings base s =
-  let alt =
-    String.concat "\\|" (List.map (fun (k, _) -> Str.quote k) siblings)
+let unresolved page =
+  let rec go acc i =
+    match Str.search_forward unresolved_re page i with
+    | exception Not_found -> List.rev acc
+    | _ -> (
+        let tag_end = Str.match_end () in
+        match token_at page with
+        | Reference {shape = Path; path; stop; _} when path <> "" ->
+            go (path :: acc) stop
+        | Verbatim stop -> go acc stop
+        | Reference _ | Link_start | Link_end -> go acc tag_end)
   in
-  if alt = ""
-  then s
-  else
-    let code_re =
-      Str.regexp
-        (Printf.sprintf
-           "%s<code>\\(\\(%s\\)\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*\\)</code>"
-           kind_mark alt)
+  go [] 0
+
+let ocaml_path =
+  Str.regexp "[A-Z][A-Za-z0-9_']*\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
+
+(* An unresolved reference without a label renders as [<code>Sib.path</code>],
+   like inline code: here, unlike in {!deps}, any path rooted at a known sibling
+   is taken for one. *)
+let html ~siblings ~base =
+  link_unresolved (fun r ->
+    let is_reference =
+      match r.shape with
+      | Path -> true
+      | Code ->
+          Str.string_match ocaml_path r.path 0
+          && Str.match_end () = String.length r.path
     in
-    global_sub code_re
-      (fun whole ->
-         let m0 = Str.matched_string whole in
-         let mark = try Str.matched_group 2 whole with Not_found -> "" in
-         let name = Str.matched_group 3 whole in
-         match link_for siblings base (with_kind mark name) with
-         | Some url ->
-             Printf.sprintf "<a href=\"%s\"><code>%s</code></a>" url
-               (html_escape name)
-         | None -> m0)
-      s
-
-let process siblings base segment =
-  fix_codes siblings base (fix_spans siblings base segment)
-
-(* run [f] on every region OUTSIDE a <pre>…</pre> block (qualified names inside
-   are example source, not references), splicing the <pre> blocks back verbatim *)
-let outside_pre f s =
-  let len = String.length s in
-  let b = Buffer.create len in
-  let i = ref 0 in
-  let find sub from =
-    let sl = String.length sub in
-    let rec go j =
-      if j + sl > len
-      then None
-      else if String.sub s j sl = sub
-      then Some j
-      else go (j + 1)
-    in
-    go from
-  in
-  let continue = ref true in
-  while !continue do
-    match find "<pre" !i with
-    | None ->
-        Buffer.add_string b (f (String.sub s !i (len - !i)));
-        continue := false
-    | Some p -> (
-        Buffer.add_string b (f (String.sub s !i (p - !i)));
-        match find "</pre>" p with
-        | None ->
-            (* no close: emit the rest verbatim, like a code block *)
-            Buffer.add_substring b s p (len - p);
-            continue := false
-        | Some e ->
-            let stop = e + String.length "</pre>" in
-            Buffer.add_substring b s p (stop - p);
-            i := stop)
-  done;
-  Buffer.contents b
-
-let html ~siblings ~base s = outside_pre (process siblings base) s
+    if is_reference then sibling_url siblings base r.kind r.path else None)
 
 (* ---- Cross-PROJECT references (resolve-deps.py) ----
 
@@ -358,7 +432,7 @@ let fix_resolved hosted relroot version side s =
     s
 
 (* A cross-package PAGE reference [{!/pkg/page-x}] that odoc could not resolve
-   renders as an [xref-unresolved] span titled ["/pkg/path"] (leading '/', the
+   renders as ["/pkg/path"] (leading '/', the
    "page-" prefix dropped, '/'-separated sub-pages, an optional ".section"
    anchor on the last segment). Map it to the hosted project's deployed page. *)
 let page_link hosted relroot version raw =
@@ -405,12 +479,12 @@ let is_module_type_name c =
 
 let url_component c = if is_module_type_name c then "module-type-" ^ c else c
 
-(* The deployed URL of module [modhead] of hosted project [pkg]. [rest] holds the
-   reference components below it: nested modules, plus a trailing value, type or
-   exception which becomes an anchor instead of a directory. *)
-let module_url hosted relroot version side pkg kind modhead rest =
+(* The deployed URL of module [modhead] of package [pkg], hosted in [dir] with
+   [layout]. [rest] holds the reference components below it: nested modules, plus
+   a trailing value, type or exception which becomes an anchor instead of a
+   directory. *)
+let module_url relroot version side pkg (dir, layout, _) kind modhead rest =
   let dirs, anchor = member_anchor kind rest in
-  let dir, layout, _ = List.assoc pkg hosted in
   dep_base relroot version side dir layout pkg
   ^ "/" ^ url_component modhead
   ^ String.concat "" (List.map (fun d -> "/" ^ url_component d) dirs)
@@ -431,48 +505,31 @@ let hosted_head hosted head =
          w <> "" && (head = w || String.starts_with ~prefix:(w ^ "_") head))
       hosted
   with
-  | Some (pkg, _) -> Some pkg
-  | None ->
-      Option.map fst
-        (List.find_opt (fun (pkg, _) -> module_name_of_pkg pkg = head) hosted)
+  | Some _ as found -> found
+  | None -> List.find_opt (fun (pkg, _) -> module_name_of_pkg pkg = head) hosted
 
-let fix_dep_spans hosted relroot version side self s =
-  global_sub span_re
-    (fun whole ->
-       let m0 = Str.matched_string whole in
-       let raw, label = span_parts whole in
-       match page_link hosted relroot version raw with
-       | Some url ->
-           Printf.sprintf "<a href=\"%s\">%s</a>" url (html_escape label)
-       | None -> (
-           let kind, after =
-             if Str.string_match kind_re raw 0
-             then Str.matched_group 1 raw, Str.match_end ()
-             else "", 0
-           in
-           let name =
-             strip_parens (String.sub raw after (String.length raw - after))
-           in
-           let toks =
-             List.filter (fun t -> t <> "") (String.split_on_char '.' name)
-           in
-           match toks with
-           | [] -> m0
-           | head :: tl -> (
-             match hosted_head hosted head with
-             | None -> m0 (* dep we do not host: leave as text *)
-             | Some pkg when pkg = self -> m0 (* self ref: keep text *)
-             | Some pkg ->
-                 Printf.sprintf "<a href=\"%s\">%s</a>"
-                   (module_url hosted relroot version side pkg kind head tl)
-                   (html_escape label))))
-    s
+(* The URL of the unresolved reference [r] into a hosted project. [None] for
+   [<code>], a dependency we do not host, or a module of this project
+   ([self]): all stay as text. *)
+let dep_url hosted relroot version side self r =
+  match r.shape with
+  | Code -> None
+  | Path -> (
+    match page_link hosted relroot version r.path, components r.path with
+    | (Some _ as url), _ -> url
+    | None, head :: rest -> (
+      match hosted_head hosted head with
+      | Some (pkg, entry) when pkg <> self ->
+          Some (module_url relroot version side pkg entry r.kind head rest)
+      | _ -> None)
+    | None, [] -> None)
 
 (* Is this unresolved reference a defect of OUR documentation, as opposed to one
-   into a dependency we do not host, whose spans are expected and unfixable here?
+   into a dependency we do not host, which is expected and unfixable here?
    Ours are:
-   - a cross-project page reference (a leading '/'): if its package is missing
-     from the table, the table is what is wrong;
+   - a page reference by its path, in this project ([./intro]) or another
+     ([/eliom/intro]): if its package is missing from the table, the table is
+     what is wrong;
    - a lowercase head on a MANUAL page: a page or section of this project that
      leads nowhere ([server-services.scope]). On an API page, only one naming a
      manual page of this build ([page-"ppx"] referenced from another package):
@@ -483,24 +540,21 @@ let fix_dep_spans hosted relroot version side self s =
      own: a reference to a module it does not publish is deliberately left as
      text, not a defect to report on every build. *)
 let is_ours ~hosted ~siblings ~self ~in_api ~pages raw =
-  let raw = String.trim raw in
-  let after_kind =
-    if Str.string_match kind_re raw 0
-    then String.sub raw (Str.match_end ()) (String.length raw - Str.match_end ())
-    else raw
-  in
-  let name = strip_parens after_kind in
-  match String.split_on_char '.' name with
-  | [] -> false
-  | head :: _ when head = "" -> String.length name > 1 (* a leading '/' *)
-  | head :: _ when is_lower head.[0] -> (not in_api) || List.mem head pages
-  | head :: _ -> (
-    match hosted_head hosted head with
-    | Some pkg -> pkg <> self
-    | None -> List.mem_assoc head siblings)
+  let _, path = split_kind raw in
+  if String.length path > 1 && (path.[0] = '/' || path.[0] = '.')
+  then true
+  else
+    match components path with
+    | [] -> false
+    | head :: _ when is_lower head.[0] -> (not in_api) || List.mem head pages
+    | head :: _ -> (
+      match hosted_head hosted head with
+      | Some (pkg, _) -> pkg <> self
+      | None -> List.mem_assoc head siblings)
 
 let deps ~hosted ~relroot ~version ~side ~self s =
-  fix_dep_spans hosted relroot version side self
+  link_unresolved
+    (dep_url hosted relroot version side self)
     (fix_resolved hosted relroot version side s)
 
 (* ---- Cross-package links in the Markdown twins ----

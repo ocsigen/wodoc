@@ -136,6 +136,11 @@ Cross-project references:
   `#exception-E`, where wodoc used to guess `#val-t` for every lowercase name.
 - A type odoc could not resolve in a signature (`'a Lwt.t` in a `val`) links to
   `#type-t`, not `#val-t`, in another project as in a sibling package.
+- A reference whose label holds markup, such as `{{!Ot.Spinner}[Ot.Spinner]}`,
+  becomes a link: only plain text labels did. A label with a `&` or a `<` is no
+  longer escaped twice, a link to an operator (`{!Lwt.(>>=)}`) has the right
+  anchor, and a sibling's name that is already the label of a link does not get a
+  second link inside the first.
 - A resolved link to a manual page in a subdirectory of another project's manual
   (`workflow/mobile.html` in Eliom) goes to that page, not under a library
   (`eliom.server/workflow/mobile.html`, a missing page).

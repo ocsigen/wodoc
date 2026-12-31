@@ -139,7 +139,7 @@ not host ([Stdlib], [Ppxlib]) is expected and nothing here can fix it, as is a
 project's reference to one of its own modules it does not publish, and as is the
 value or type name a signature odoc could not reach leaves on an API page ([key],
 [elt] in an applied [Map.Make]); those are counted apart, on one line. What is
-reported is a cross-project page reference (a missing entry in [(hosted …)], or a
+reported is a page reference by its path (a missing entry in [(hosted …)], or a
 wrong page name), a page or section of this project that leads nowhere, and a
 module reference into a project the tables cover. A library's index page is
 skipped entirely: it repeats each module's synopsis, and odoc resolves the

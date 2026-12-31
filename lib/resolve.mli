@@ -11,19 +11,15 @@ val html_escape : string -> string
 (** HTML-escape the five characters amp, lt, gt, quote and apostrophe (like
     Python's [html.escape]). *)
 
-val link_for : (string * string list) list -> string -> string -> string option
-(** [link_for siblings base raw] is the relative URL for the qualified name
-    [raw] (possibly carrying a ["val "]/["type "]/… kind prefix) when it is
-    rooted at a known sibling, else [None]. [siblings] maps a top module to the
-    path segments of its own directory under the version root (e.g.
-    ["Ppx_lwt"] -> [["lwt_ppx"; "Lwt_ppx"; "Ppx_lwt"]]); [base] is the relative
-    path from the page to that root. *)
-
 val strip_kind_marks : string -> string
 (** [strip_kind_marks page] removes the [<!--wodoc-ref:KIND-->] sentinels
     that {!Render} leaves before references (see {!Preprocess}). {!html} and
     {!deps} consume the sentinel of a reference they link, and keep the others
     for the next pass: strip what is left once both are done. *)
+
+val unresolved : string -> string list
+(** [unresolved page] is the references left dead in [page], outside [<pre>]
+    blocks, as odoc prints them, in page order: the [xref-unresolved] spans. *)
 
 val html :
    siblings:(string * string list) list
@@ -32,7 +28,11 @@ val html :
   -> string
 (** [html ~siblings ~base page] rewrites every sibling reference in [page]
     (both [xref-unresolved] spans and bare [<code>] qualified names), outside
-    [<pre>] blocks, and returns the new HTML. A [<!--wodoc-ref:KIND-->]
+    [<pre>] blocks and the labels of links, and returns the new HTML.
+    [siblings] maps a top module to the path segments of its own directory under
+    the version root (e.g. ["Ppx_lwt"] -> [["lwt_ppx"; "Lwt_ppx"; "Ppx_lwt"]]);
+    [base] is the relative path from the page to that root. A
+    [<!--wodoc-ref:KIND-->]
     sentinel right before a reference gives its kind, which odoc does not
     render for an unresolved one. Without a sentinel, a last component that
     does not start with an uppercase letter is taken for a type in an
@@ -65,8 +65,9 @@ val is_ours :
     whose spans are expected and cannot be repaired locally ([Stdlib],
     [Ppxlib]). Ours are:
 
-    - a cross-project page reference (leading ['/']): if its package is missing
-      from [hosted], the table is what is wrong;
+    - a page reference by its path, in this project ([./intro]) or another
+      ([/eliom/intro]): if its package is missing from [hosted], the table is
+      what is wrong;
     - a lowercase head, when the page holding it is a manual one ([in_api] is
       false) or when it names one of [pages], this build's manual pages: a page
       or section of this project that leads nowhere. A lowercase head on an API
@@ -95,7 +96,8 @@ val deps :
     against development APIs, or the release an older manual describes);
     [side] is ["server"]/["client"]/[""] (a sided target with no side falls
     back to its server library); [self] is the package being documented (its
-    own leftover refs are kept as text). The OCaml port of [resolve-deps.py].
+    own leftover refs are kept as text). A reference in the label of a link
+    or in a [<pre>] block is only text. The OCaml port of [resolve-deps.py].
     As in {!html}, a [<!--wodoc-ref:KIND-->] sentinel gives the kind of the
     reference it precedes, hence its anchor ([#type-t] rather than
     [#val-t]), and an unresolved path in code links a lowercase last

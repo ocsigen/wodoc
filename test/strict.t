@@ -10,12 +10,15 @@ counted apart: they are expected, and no change here can repair them.
   $ mkdir -p doc/manual
   $ cat > doc/manual/intro.mld <<'XEOF'
   > {0 Intro}
-  > Read {!page-"details"} next.
+  > Read {!page-"details"} next. Not a reference, but a sample of odoc's output:
+  > {%html:<pre><span class="xref-unresolved" title="sample">sample</span></pre>%}
   > XEOF
   $ cat > doc/manual/details.mld <<'XEOF'
   > {0 Details}
   > Back to {!page-"intro"}; see also {{!page-"gone"}the missing page}
   > and {{!Stdlib.List}the standard library}.
+  > See {{!page-"gone2"}[code]} and {{!/nopkg/page-x}a package missing from the
+  > table}.
   > {{files/shot.png|a screenshot}}
   > XEOF
   $ cat > doc/wodoc <<'XEOF'
@@ -33,8 +36,8 @@ inline code, so only the labelled shape can be reported.
   >   --mld-dir doc/manual --nav /dev/null 2>&1 | grep '^wodoc:'
   wodoc: details.html: leftover wikicréole image: {files/shot.png|a screenshot
   wodoc: 1 leftover wikicréole image in 1 page (--strict-refs makes this fatal)
-  wodoc: details.html: unresolved reference: gone
-  wodoc: 1 unresolved reference in 1 page (--strict-refs makes this fatal)
+  wodoc: details.html: unresolved reference: gone, gone2, /nopkg/x
+  wodoc: 3 unresolved references in 1 page (--strict-refs makes this fatal)
   wodoc: 1 reference into a dependency this site does not host in 1 page
 
 Mutual references resolve: `odoc link` is run over every compiled page, not one
@@ -62,8 +65,8 @@ counts when it names a manual page of this build:
   $ wodoc build --config doc/wodoc --out site/dev --label dev \
   >   --mld-dir doc/manual --nav /dev/null 2>&1 | grep 'unresolved reference'
   wodoc: Api.html: unresolved reference: details.nowhere
-  wodoc: details.html: unresolved reference: gone
-  wodoc: 2 unresolved references in 2 pages (--strict-refs makes this fatal)
+  wodoc: details.html: unresolved reference: gone, gone2, /nopkg/x
+  wodoc: 4 unresolved references in 2 pages (--strict-refs makes this fatal)
 
 `key` is left out of that count: nothing in this build is named `key`, so it is a
 signature odoc could not reach, not a page of ours. `details.nowhere` is in it:

@@ -10,8 +10,8 @@ val unresolved_refs :
   -> string
   -> string list * string list
 (** [unresolved_refs ~ours page] lists the references odoc could not resolve and
-    no rewriting pass could repair, as they read in the page: the reference target
-    when the span carries one, else its visible text. The first list holds the
+    no rewriting pass could repair, as {!Wodoc.Resolve.unresolved} reads them: the
+    reference target when odoc gives one, else its visible text. The first list holds the
     ones [ours] accepts, the dead references of this documentation: a missing entry
     in the project's tables, a name that no longer exists, an unresolved page of
     the project itself. The second holds references into dependencies the site
