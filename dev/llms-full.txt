@@ -706,7 +706,9 @@ wodoc resolve-refs --base <b> --sibling <Mod=seg/seg/..> [--sibling ..] <file>..
 wodoc resolve-refs --relroot <r> --side <s> [--self <pkg>] [--version <v>]
                    --hosted <pkg=dir:multilib:wrapper> [--hosted ..] <file>..
 ```
-Link references odoc left dead, rewriting the given files *in place*. With `--sibling`, cross-PACKAGE references to a sibling built in the same tree (the sibling table maps a top module to its directory path). With `--hosted`, cross-PROJECT references to another hosted Ocsigen project (both resolved ocaml.org dep links and unresolved references), relative to `--relroot`; `--self` keeps the project's own leftover refs as text. `--version` is the target's version directory, `latest` by default. `wodoc build` passes `dev` for a `dev` manual, so a development doc links against development APIs. See [`Wodoc.Resolve`](./Wodoc-Resolve.md).
+Link references odoc left dead, rewriting the given files *in place*. With `--sibling`, cross-PACKAGE references to a sibling built in the same tree (the sibling table maps a top module to its directory path). With `--hosted`, cross-PROJECT references to another hosted Ocsigen project (both resolved ocaml.org dep links and unresolved references), relative to `--relroot`; `--self` keeps the project's own leftover refs as text. `--version` is the target's version directory, `latest` by default. `wodoc build` passes `dev` for a `dev` manual, so a development doc links against development APIs. Given both, the command links the siblings first, as `wodoc build` does. See [`Wodoc.Resolve`](./Wodoc-Resolve.md).
+
+The comments `<!--wodoc-ref:…-->` that `wodoc render` and `wodoc assemble` leave in the page are for these passes. `--hosted` comes last and removes them. A page that does not go through it keeps them; they do not show.
 
 ## `wodoc convert`
 
@@ -730,7 +732,7 @@ wodoc build --config <doc/wodoc> --out <dir> [--menu <menu.html|URL>] [--label <
 
 `--dep-version <dir>=<version>` makes the cross-project links into the `(hosted …)` project deployed in `<dir>` go to its `<version>` docs instead of `latest` (or `dev` for a `dev` build). A manual for an older release passes it for each project, so that it links to the APIs of the release it describes (e.g. the Ocsigen tutorial 8\.0, which documents Eliom 12: `--dep-version eliom=12.1`). Repeat it for several projects.
 
-Only *repairable* references count. A reference into a dependency the site does not host (`Stdlib`, `Ppxlib`) is expected and nothing here can fix it, as is a project's reference to one of its own modules it does not publish, and as is the value or type name a signature odoc could not reach leaves on an API page (`key`, `elt` in an applied `Map.Make`); those are counted apart, on one line. What is reported is a page reference by its path (a missing entry in `(hosted …)`, or a wrong page name), a page or section of this project that leads nowhere, and a module reference into a project the tables cover. A library's index page is skipped entirely: it repeats each module's synopsis, and odoc resolves the references of a synopsis on the module's own page, not in the copy. In an `.mli` doc comment, a dead reference with no label is not reported: odoc renders it like inline code.
+Only *repairable* references count. A reference into a dependency the site does not host (`Stdlib`, `Ppxlib`) is expected and nothing here can fix it, as is a project's reference to one of its own modules it does not publish, and as is what a signature of another package brings to an API page (a reference to a page of that package, or to a value or type odoc could not reach: `key`, `elt` in an applied `Map.Make`); those are counted apart, on one line. What is reported is a page reference by its path (a missing entry in `(hosted …)`, or a wrong page name), a page or section of this project that leads nowhere, and a module reference into a project the tables cover. On an API page, a page reference is reported only if it names this project or one of its manual pages. The synopses in a list of modules are skipped: odoc resolves their references on the module's own page, not in the copy. In an `.mli` doc comment, a dead reference with no label is not reported: odoc renders it like inline code.
 
 `--local` makes the build viewable offline: the pages reference the site's shared assets by absolute path (`/css/…`, `/img/…`) which 404 on a bare build, so `--local` fetches them from the `--menu` URL's site into the parent of `--out`. Serve that parent with any static server (e.g. `python3 -m http.server`) to see the themed pages locally.
 
@@ -1665,7 +1667,7 @@ This only applies to source text odoc reads directly (i.e. `.mld` files). Marker
 ```ocaml
 val string : string -> string
 ```
-`string s` rewrites every `{%wodoc:d%}` occurrence in `s` into `{%html:%}`, and puts a `{%html:%}` marker before every reference without a label (`{!r}`), and before one with a label (`{{!r}text}`) that has a kind or names a library. `KIND` is `val`, `type` or `exception`, for a last component tagged `val-` (or `value-`), `type-` or `exception-`, or a target with the old-style prefix `val:`, `type:`...; it is left out otherwise, as `/LIBRARY` is when the target is not of the form `/LIBRARY/Module`. An uppercase letter tells a module from a page: a page named so has to be tagged (`{!/eliom/page-README}`). A `{!modules:...}` list gets no marker. References in code, verbatim, math, raw markup and inline code are left alone, as is the rest of `s`. `string` is idempotent: a marker already in place is not doubled.
+`string s` rewrites every `{%wodoc:d%}` occurrence in `s` into `{%html:%}`, and puts a `{%html:%}` marker before every reference without a label (`{!r}`), and before one with a label (`{{!r}text}`) that has a kind or names a library. `KIND` is `val`, `type` or `exception`, for a last component tagged `val-` (or `value-`), `type-` or `exception-`, or a target with the old-style prefix `val:`, `type:`...; it is left out otherwise, as `/LIBRARY` is when the target is not of the form `/LIBRARY/Module`. An uppercase letter tells a module from a page: a page named so has to be tagged (`{!/eliom/page-README}`). A `{!modules:...}` list gets no marker. References in code, verbatim, math, raw markup, inline code, the alternative text of a media element and the text of `@author`, `@since`, `@version` and `@canonical` are left alone, as is the rest of `s`. `string` is idempotent: a marker already in place is not doubled.
 
 ```ocaml
 val tree : string -> unit
@@ -1731,7 +1733,7 @@ val strip_ref_marks : string -> string
 ```ocaml
 val unresolved : string -> string list
 ```
-`unresolved page` is the references left dead in `page`, outside `<pre>` blocks, as odoc prints them, in page order: the `xref-unresolved` spans, and the bare `<code>` that follow a sentinel.
+`unresolved page` is the references left dead in `page`, as odoc prints them, in page order: the `xref-unresolved` spans, and the bare `<code>` that follow a sentinel. Those in a `<pre>` block or in the synopses of a list of modules, which odoc resolves on the module's own page only, are left out.
 
 ```ocaml
 val html : 
@@ -1767,8 +1769,8 @@ val is_ours :
 ```
 `is_ours ~hosted ~siblings ~self ~in_api ~pages raw` is whether the unresolved reference `raw` (as odoc titles its span) is a defect of *this* documentation rather than one into a dependency the site does not host, whose spans are expected and cannot be repaired locally (`Stdlib`, `Ppxlib`). Ours are:
 
-- a page reference by its path, in this project (`./intro`) or another (`/eliom/intro`): if its package is missing from `hosted`, the table is what is wrong;
-- a lowercase head, when the page holding it is a manual one (`in_api` is false) or when it names one of `pages`, this build's manual pages: a page or section of this project that leads nowhere. A lowercase head on an API page otherwise names a value or type of a signature odoc could not reach, typically what the standard library's functors document (`key`, `elt` in an applied `Map.Make`), which no change here can fix;
+- on a manual page (`in_api` is false), a page or section of this project that leads nowhere: a lowercase head (`intro.scope`) or a path in the current package (`./intro`, `//intro`); and a page of a package it names (`/eliom/intro`): if the package is missing from `hosted`, the table is what is wrong;
+- on an API page, a page of `self` (`/demo/intro`), or a reference that names one of `pages`, this build's manual pages (their paths, without the extension). Any other one comes from an included signature of another package: a page of that package, or a value or type odoc could not reach, typically what the standard library's functors document (`key`, `elt` in an applied `Map.Make`), which no change here can fix;
 - a module reference the tables cover, except into `self`: a project's reference to a module it does not publish is deliberately left as text. The same goes for one that names its library (`/ppxlib/Ppxlib`).
 ```ocaml
 val deps : 
