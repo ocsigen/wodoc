@@ -134,13 +134,21 @@ let sibling_url siblings base kind path =
 
 (* ---- Unresolved references in odoc's HTML ---- *)
 
-(* The kind sentinel {!Render} leaves right before a reference whose source
-   named its kind ({!Preprocess}): odoc drops the kind from an unresolved
-   reference, so this is the only place it survives. *)
-let kind_mark = "\\(<!--wodoc-ref:\\([a-z]+\\)-->\\)?"
+(* The sentinel {!Render} leaves right before a reference whose source says more
+   than odoc's HTML does ({!Preprocess}): the kind of its target, which odoc drops
+   from an unresolved reference. It is optional: before a [<code>], the sentinel
+   alone tells a reference from inline code. *)
+let mark_content = "\\([a-z]*\\)"
 
-let strip_kind_marks s =
-  Str.global_replace (Str.regexp "<!--wodoc-ref:[a-z]+-->") "" s
+let is_ref_mark s =
+  Str.string_match (Str.regexp mark_content) s 0
+  && Str.match_end () = String.length s
+
+(* groups 1 and 2: the sentinel and its kind *)
+let optional_mark = "\\(<!--wodoc-ref:" ^ mark_content ^ "-->\\)?"
+
+let strip_ref_marks s =
+  Str.global_replace (Str.regexp "<!--wodoc-ref:[^>]*-->") "" s
 
 let group n s = try Str.matched_group n s with Not_found -> ""
 
@@ -170,7 +178,8 @@ let path_kind path =
 
 type shape =
   | Path  (** a span: a reference with a label, or a path in a signature *)
-  | Code  (** a [<code>]: inline code, or a reference without a label *)
+  | Bare  (** a [<code>] after a sentinel: a reference without a label *)
+  | Code  (** any other [<code>], inline code as far as wodoc can tell *)
 
 type unresolved =
   { shape : shape
@@ -180,12 +189,12 @@ type unresolved =
   ; stop : int (* the index just past it in the page *) }
 
 (* the start or the end of a link, the start of a [<pre>] block, or where an
-   unresolved reference may start:
-   the groups of [kind_mark], then 3: the tag, 5: the title of a span *)
+   unresolved reference may start: the groups of [optional_mark], then 3: the
+   tag, 5: the title of a span, 6: the attributes of a [<code>] *)
 let unresolved_re =
   Str.regexp
-    ("</?a[ \t\n>]\\|<pre[ \t\n>]\\|" ^ kind_mark
-   ^ "<\\(code\\|span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?\\)>"
+    ("</?a[ \t\n>]\\|<pre[ \t\n>]\\|" ^ optional_mark
+   ^ "<\\(span class=\"xref-unresolved[^\"]*\"\\( title=\"\\([^\"]*\\)\"\\)?\\|code\\([ \t\n][^>]*\\)?\\)>"
     )
 
 (* The index of the [</span>] that closes a span whose content starts at [i]:
@@ -214,15 +223,21 @@ let trailing_members = Str.regexp "\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
    members that follow are plain text: they belong to the reference. *)
 let unresolved_at s =
   let start = Str.match_end () in
-  let mark = group 2 s in
-  let title = String.trim (group 5 s) in
-  if group 3 s = "code"
+  let marked = group 1 s <> "" and mark = group 2 s in
+  let title = String.trim (group 5 s) and attributes = group 6 s in
+  if String.starts_with ~prefix:"code" (group 3 s)
   then
-    if Str.string_match code_text s start
+    (* the [@] directive can style a reference: its [<code>] has attributes *)
+    if (marked || attributes = "") && Str.string_match code_text s start
     then
       let text = Str.matched_group 1 s and stop = Str.match_end () in
-      let label = "<code>" ^ text ^ "</code>" in
-      Some {shape = Code; kind = mark; path = text; label; stop}
+      let label = "<code" ^ attributes ^ ">" ^ text ^ "</code>" in
+      if marked
+      then
+        let own_kind, path = split_kind text in
+        let kind = if own_kind <> "" then own_kind else mark in
+        Some {shape = Bare; kind; path; label; stop}
+      else Some {shape = Code; kind = ""; path = text; label; stop}
     else None
   else
     Option.map
@@ -303,7 +318,7 @@ let unresolved page =
     | _ -> (
         let tag_end = Str.match_end () in
         match token_at page with
-        | Reference {shape = Path; path; stop; _} when path <> "" ->
+        | Reference {shape = Path | Bare; path; stop; _} when path <> "" ->
             go (path :: acc) stop
         | Verbatim stop -> go acc stop
         | Reference _ | Link_start | Link_end -> go acc tag_end)
@@ -313,14 +328,14 @@ let unresolved page =
 let ocaml_path =
   Str.regexp "[A-Z][A-Za-z0-9_']*\\(\\.[A-Za-z_][A-Za-z0-9_']*\\)*"
 
-(* An unresolved reference without a label renders as [<code>Sib.path</code>],
-   like inline code: here, unlike in {!deps}, any path rooted at a known sibling
-   is taken for one. *)
+(* A bare unresolved reference in an [.mli] renders as [<code>Sib.path</code>],
+   with no sentinel to tell it from inline code: here, unlike in {!deps}, any
+   path rooted at a known sibling is taken for one. *)
 let html ~siblings ~base =
   link_unresolved (fun r ->
     let is_reference =
       match r.shape with
-      | Path -> true
+      | Path | Bare -> true
       | Code ->
           Str.string_match ocaml_path r.path 0
           && Str.match_end () = String.length r.path
@@ -331,7 +346,7 @@ let html ~siblings ~base =
 
    A page may reference another Ocsigen project. odoc(_driver --remap) renders a
    resolved dep as an absolute ocaml.org link; an unresolved one as an
-   [xref-unresolved] span. For projects we host ourselves we rewrite both into
+   [xref-unresolved] span or, without a label, as bare [<code>]. For projects we host ourselves we rewrite both into
    RELATIVE links to that project's deployed docs. [hosted] maps a package to
    [(dir, layout, wrapper)]: [dir] is its directory under the shared root,
    [layout] how its libraries are laid out under [<dir>/latest/], [wrapper] its
@@ -509,12 +524,12 @@ let hosted_head hosted head =
   | None -> List.find_opt (fun (pkg, _) -> module_name_of_pkg pkg = head) hosted
 
 (* The URL of the unresolved reference [r] into a hosted project. [None] for
-   [<code>], a dependency we do not host, or a module of this project
+   inline code, a dependency we do not host, or a module of this project
    ([self]): all stay as text. *)
 let dep_url hosted relroot version side self r =
   match r.shape with
   | Code -> None
-  | Path -> (
+  | Path | Bare -> (
     match page_link hosted relroot version r.path, components r.path with
     | (Some _ as url), _ -> url
     | None, head :: rest -> (

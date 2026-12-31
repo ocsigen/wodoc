@@ -332,8 +332,12 @@ A reference to another project that odoc cannot resolve reaches wodoc without
 its kind, so a lowercase name is taken for a value: [{!Myproj.Form.param}]
 links to [#val-param]. In an [.mld] page, tag the kind of the last component
 to link to a type or an exception instead: [{!Myproj.Form.type-param}],
-[{!Myproj.exception-Error}]. wodoc does not see the source of [.mli] doc
-comments, where that tag is lost.
+[{!Myproj.exception-Error}].
+
+All this relies on the source of the page. wodoc does not see the one of [.mli]
+doc comments: there, the kind is lost, and an unresolved reference without a label
+([{!Myproj.Form}]) stays as plain code, because odoc renders it like inline code:
+give it a label ([{{!Myproj.Form}the forms}]) to get a link.
 
 {1 A blog}
 

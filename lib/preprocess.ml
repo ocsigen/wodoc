@@ -47,10 +47,21 @@ let anchor_kind target =
       | None -> None
       | Some i -> kind_of_tag (String.sub last 0 i))
 
-let ref_marker kind = "{%html:<!--wodoc:ref " ^ kind ^ "-->%}"
+(* What {!Resolve} needs to know of a reference and cannot read in odoc's HTML:
+   the kind of its target and, for one with no label, that it is a reference at
+   all. [None] when odoc's HTML is enough. *)
+let ref_marker ~label target =
+  if String.starts_with ~prefix:"modules:" target
+  then None (* a list of modules *)
+  else
+    match anchor_kind target with
+    | None when label -> None
+    | None -> Some "{%html:<!--wodoc:ref-->%}"
+    | Some kind -> Some ("{%html:<!--wodoc:ref " ^ kind ^ "-->%}")
+
 let is_space = function ' ' | '\t' | '\n' | '\r' -> true | _ -> false
 
-let mark_ref_kinds s =
+let mark_refs s =
   let len = String.length s in
   let out = Buffer.create (len + 64) in
   let starts_with p i =
@@ -85,8 +96,7 @@ let mark_ref_kinds s =
   in
   (* a marker that a previous run already put there is not doubled: the build
      preprocesses installed pages in place, on every run *)
-  let add_marker kind =
-    let m = ref_marker kind in
+  let add_marker m =
     let bl = Buffer.length out and ml = String.length m in
     if not (bl >= ml && Buffer.sub out (bl - ml) ml = m)
     then Buffer.add_string out m
@@ -111,11 +121,12 @@ let mark_ref_kinds s =
       then copy_to (past "%}" (i + 2))
       else if starts_with "{!" i || starts_with "{{!" i
       then (
-        let target = if s.[i + 1] = '{' then i + 3 else i + 2 in
+        let label = s.[i + 1] = '{' in
+        let target = if label then i + 3 else i + 2 in
         (match String.index_from_opt s target '}' with
         | Some e ->
             Option.iter add_marker
-              (anchor_kind (String.sub s target (e - target)))
+              (ref_marker ~label (String.sub s target (e - target)))
         | None -> ());
         copy_to target)
       else if s.[i] = '['
@@ -149,7 +160,7 @@ let directives s =
   done;
   Buffer.contents out
 
-let string s = directives (mark_ref_kinds s)
+let string s = directives (mark_refs s)
 
 let tree root =
   List.iter

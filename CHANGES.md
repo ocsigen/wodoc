@@ -136,6 +136,9 @@ Cross-project references:
   `#exception-E`, where wodoc used to guess `#val-t` for every lowercase name.
 - A type odoc could not resolve in a signature (`'a Lwt.t` in a `val`) links to
   `#type-t`, not `#val-t`, in another project as in a sibling package.
+- A reference without a label (`{!Ot.Spinner}`) to a module or a page of another
+  project becomes a link in an `.mld` page. odoc renders it like inline code when
+  it cannot resolve it, so it used to stay as text.
 - A reference whose label holds markup, such as `{{!Ot.Spinner}[Ot.Spinner]}`,
   becomes a link: only plain text labels did. A label with a `&` or a `<` is no
   longer escaped twice, a link to an operator (`{!Lwt.(>>=)}`) has the right
@@ -166,7 +169,8 @@ Cross-project references:
   behind on API pages (`key`, `elt` in an applied `Map.Make`) are counted apart:
   expected, and not repairable there. A library's index page is skipped: it repeats
   each module's synopsis, and odoc resolves the references in the module's own page,
-  not in those copies.
+  not in those copies. A dead reference without a label is reported too, except in
+  an `.mli` doc comment, where nothing tells it from inline code.
 
 API variants:
 

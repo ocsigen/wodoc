@@ -20,9 +20,9 @@
     - [img src=... class=... alt=...] emits a self-contained [<img>];
     - [iframe src=... title=... class=...] emits an [<iframe>] showing another
       page;
-    - [ref KIND], put by {!Preprocess} before a reference, becomes the
-      [<!--wodoc-ref:KIND-->] sentinel that {!Resolve} reads. Dropped from
-      Markdown.
+    - [ref KIND] ([KIND] is optional), put by {!Preprocess} before a reference,
+      becomes the [<!--wodoc-ref:KIND-->] sentinel that {!Resolve} reads. Dropped
+      from Markdown.
 
     The directive set is intentionally small and generic; project-specific
     widgets (menus, switches…) belong to the assembly layer, not here. *)

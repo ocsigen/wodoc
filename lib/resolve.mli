@@ -11,15 +11,20 @@ val html_escape : string -> string
 (** HTML-escape the five characters amp, lt, gt, quote and apostrophe (like
     Python's [html.escape]). *)
 
-val strip_kind_marks : string -> string
-(** [strip_kind_marks page] removes the [<!--wodoc-ref:KIND-->] sentinels
-    that {!Render} leaves before references (see {!Preprocess}). {!html} and
+val is_ref_mark : string -> bool
+(** [is_ref_mark s] is whether [s] is what {!Preprocess} says of a reference in
+    its marker: a kind or nothing. *)
+
+val strip_ref_marks : string -> string
+(** [strip_ref_marks page] removes the [<!--wodoc-ref:…-->] sentinels that
+    {!Render} leaves before references (see {!Preprocess}). {!html} and
     {!deps} consume the sentinel of a reference they link, and keep the others
-    for the next pass: strip what is left once both are done. *)
+    for the next pass and for {!unresolved}: strip what is left at the end. *)
 
 val unresolved : string -> string list
 (** [unresolved page] is the references left dead in [page], outside [<pre>]
-    blocks, as odoc prints them, in page order: the [xref-unresolved] spans. *)
+    blocks, as odoc prints them, in page order: the [xref-unresolved] spans, and
+    the bare [<code>] that follow a sentinel. *)
 
 val html :
    siblings:(string * string list) list
@@ -86,8 +91,10 @@ val deps :
   -> string
   -> string
 (** [deps ~hosted ~relroot ~version ~side ~self page] rewrites cross-PROJECT
-    references to a hosted Ocsigen project into relative links: both resolved
-    ocaml.org dep links and [xref-unresolved] spans. [hosted] maps a package to
+    references to a hosted Ocsigen project into relative links: resolved
+    ocaml.org dep links, [xref-unresolved] spans, and the references without a
+    label, a bare [<code>] that only the [<!--wodoc-ref:…-->] sentinel before it
+    tells from inline code. [hosted] maps a package to
     [(dir, layout, wrapper)]; a [Subdir] entry also matches any package
     extending its key with a [-]/[_] separator (whole-family match). [relroot]
     is the path from the page to the shared root holding every project;
